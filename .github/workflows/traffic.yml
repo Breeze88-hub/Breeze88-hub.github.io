@@ -34,7 +34,20 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: 检查是否配置了 Cloudflare 凭据
+        id: cfg
+        env:
+          T: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          if [ -z "$T" ]; then
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+            echo "::warning title=流量采集已跳过::仓库没有配置 CF_API_TOKEN / CF_ACCOUNT_TAG，看板保持空数据。配好 secrets 后本任务会自动开始累积。"
+          else
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: 拉取 Cloudflare RUM 数据并累积历史
+        if: steps.cfg.outputs.ready == 'yes'
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_TAG: ${{ secrets.CF_ACCOUNT_TAG }}
@@ -46,6 +59,7 @@ jobs:
           python3 tools/fetch-cf-analytics.py $ARGS
 
       - name: 有变化才提交
+        if: steps.cfg.outputs.ready == 'yes'
         run: |
           git config user.name  "Breeze88-hub"
           git config user.email "Breeze88-hub@users.noreply.github.com"

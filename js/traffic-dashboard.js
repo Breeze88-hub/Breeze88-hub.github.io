@@ -89,8 +89,8 @@
     var uv = days.map(function (k) { return (d.views[k] || {}).uniques || 0; });
 
     var html = ['<style>' + STYLE + '</style>'];
-    html.push('<p style="opacity:.7;margin:0 0 4px">本站访问统计由 <strong>Cloudflare Web Analytics</strong> 采集：'
-      + '不使用 cookie、不采集个人身份信息、不做跨站追踪。</p>');
+    html.push('<p style="opacity:.7;margin:0 0 4px">本站访问统计'
+      + '不使用 cookie、不采集个人身份信息、不做跨站追踪，只保留按天聚合的浏览量与来源。</p>');
 
     html.push('<div class="td-cards">'
       + card('累计浏览量', num(d.total_views), 'PV')
@@ -131,7 +131,7 @@
     html.push('<div class="td-note">'
       + '历史数据由每日快照累积在仓库里（<code>data/traffic.json</code>），只增不减。'
       + '"会话"指访问次数，同一访客当天多次访问会计多次，因此不等同于严格意义的独立访客数。'
-      + (hasData ? '' : '<br><b>目前还没有采集到访问</b> —— 统计代码刚接入，数据从接入当天开始累积。')
+      + (hasData ? '' : '<br><b>暂无统计数据</b> —— 采集尚未启用（看板与累积逻辑已就绪，接上采集后这里会按天出现曲线）。')
       + '</div>');
 
     root.innerHTML = html.join('');
