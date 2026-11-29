@@ -1,14 +1,67 @@
 {
+ "countries": [
+  {
+   "count": 40,
+   "country": "US",
+   "uniques": 30
+  },
+  {
+   "count": 10,
+   "country": "CN",
+   "uniques": 0
+  }
+ ],
+ "days_tracked": 2,
+ "devices": [
+  {
+   "count": 50,
+   "device": "mobile",
+   "uniques": 30
+  }
+ ],
+ "first_day": "2026-11-27",
+ "last_day": "2026-11-29",
+ "paths": [
+  {
+   "count": 30,
+   "path": "/",
+   "uniques": 30
+  },
+  {
+   "count": 10,
+   "path": "/stats/",
+   "uniques": 0
+  },
+  {
+   "count": 10,
+   "path": "/categories/",
+   "uniques": 0
+  }
+ ],
+ "referrers": [
+  {
+   "count": 30,
+   "referrer": "(直接访问)",
+   "uniques": 30
+  },
+  {
+   "count": 20,
+   "referrer": "xcoco.cc",
+   "uniques": 0
+  }
+ ],
  "source": "cloudflare-rum",
- "updated": "",
- "days_tracked": 0,
- "first_day": null,
- "last_day": null,
- "total_views": 0,
- "total_uniques_sum_daily": 0,
- "views": {},
- "paths": [],
- "referrers": [],
- "countries": [],
- "devices": []
+ "total_uniques_sum_daily": 30,
+ "total_views": 50,
+ "updated": "2026-11-29T23:32:08Z",
+ "views": {
+  "2026-11-27": {
+   "count": 10,
+   "uniques": 10
+  },
+  "2026-11-29": {
+   "count": 40,
+   "uniques": 20
+  }
+ }
 }
