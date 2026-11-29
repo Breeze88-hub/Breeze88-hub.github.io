@@ -1,3 +1,3 @@
-var posts=["eu-org-free-domain-guide/","free-cn-domain-aiming/","gate-card-no-fee-8-percent-cashback/","gmail-ends-send-as-third-party-2027/","gname-eu-cc-free-registration/","cucloud-free-ai-desktop/","cloudflare-free-plan-setup-guide/","serv00-free-hosting-2026/","uppcoder-free-express-postgresql/","krystal-uk-domain-buy-one-get-one/"];function toRandomPost(){
+var posts=["cloudflare-free-plan-setup-guide/","cucloud-free-ai-desktop/","eu-org-free-domain-guide/","free-cn-domain-aiming/","gmail-ends-send-as-third-party-2027/","gname-eu-cc-free-registration/","krystal-uk-domain-buy-one-get-one/","gate-card-no-fee-8-percent-cashback/","serv00-free-hosting-2026/","uppcoder-free-express-postgresql/"];function toRandomPost(){
     pjax.loadUrl('/'+posts[Math.floor(Math.random() * posts.length)]);
   };
