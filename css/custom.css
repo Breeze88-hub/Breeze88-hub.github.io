@@ -57,3 +57,140 @@ footer .copyright,
 .copyright-author {
   font-family: inherit;
 }
+
+/* ===== /shop/ 卡密商城落地页（引流入口，见 source/shop/index.md）===== */
+
+.km-hero {
+  text-align: center;
+  padding: 8px 0 20px;
+}
+.km-hero-title {
+  font-size: 1.9em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin-bottom: 6px;
+}
+.km-hero-sub {
+  color: var(--anzhiyu-secondtext, #858585);
+  margin: 0 0 20px;
+  font-size: 0.96em;
+}
+.km-hero-note {
+  margin-top: 12px;
+  font-size: 0.82em;
+  color: var(--anzhiyu-secondtext, #858585);
+}
+
+.km-btn {
+  display: inline-block;
+  padding: 12px 26px;
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  line-height: 1.2;
+}
+.km-btn-main {
+  background: var(--anzhiyu-main, #425aef);
+  color: #fff !important;
+  box-shadow: 0 6px 18px rgba(66, 90, 239, 0.28);
+  font-size: 1.02em;
+}
+.km-btn-main:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(66, 90, 239, 0.38);
+}
+.km-btn-arrow {
+  display: inline-block;
+  margin-left: 4px;
+  transition: transform 0.18s ease;
+}
+.km-btn-main:hover .km-btn-arrow {
+  transform: translateX(4px);
+}
+.km-btn-ghost {
+  border: 1px solid var(--anzhiyu-main, #425aef);
+  color: var(--anzhiyu-main, #425aef) !important;
+}
+.km-btn-ghost:hover {
+  background: var(--anzhiyu-card-bg, #fff);
+  transform: translateY(-2px);
+}
+
+.km-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 22px 0 8px;
+}
+.km-card {
+  border: 1px solid var(--anzhiyu-card-border, rgba(0, 0, 0, 0.08));
+  background: var(--anzhiyu-card-bg, #fff);
+  border-radius: 12px;
+  padding: 16px 16px 12px;
+}
+.km-card-icon {
+  font-size: 1.4em;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.km-card-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.km-card p {
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--anzhiyu-secondtext, #858585);
+}
+.km-foot {
+  text-align: center;
+  margin: 26px 0 4px;
+}
+@media screen and (max-width: 768px) {
+  .km-grid {
+    grid-template-columns: 1fr;
+  }
+  .km-hero-title {
+    font-size: 1.5em;
+  }
+}
+
+/* ===== 全站固定引流入口（右下角悬浮，避开主题 rightside 按钮组）===== */
+#km-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 118px;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--anzhiyu-main, #425aef);
+  color: #fff !important;
+  font-size: 0.86em;
+  font-weight: 600;
+  text-decoration: none !important;
+  box-shadow: 0 6px 18px rgba(66, 90, 239, 0.3);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+#km-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(66, 90, 239, 0.42);
+}
+#km-fab .km-fab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7dffab;
+  box-shadow: 0 0 6px #7dffab;
+}
+@media screen and (max-width: 768px) {
+  #km-fab {
+    right: 12px;
+    bottom: 84px;
+    padding: 8px 12px;
+    font-size: 0.8em;
+  }
+}
