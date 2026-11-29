@@ -168,6 +168,9 @@ def main():
     site = arg("--site") or os.environ.get("CF_SITE_TAG", "")
     days = int(arg("--days", "30"))
     dry = "--dry-run" in sys.argv
+    # 输出路径：源码工程里是 source/data/（构建时拷进 public），
+    # 在产物仓里跑（GitHub Actions）必须指到仓库根的 data/traffic.json，否则提交不到。
+    out_path = os.path.abspath(arg("--out") or DATA)
 
     if not account:
         accts = rest(token, "/accounts").get("result") or []
@@ -186,12 +189,24 @@ def main():
     # 不过滤就会把别人的流量算进本站看板。
     q = QUERY
     variables = {"account": account, "since": since.isoformat(), "until": until.isoformat()}
+    host = arg("--host") or os.environ.get("CF_SITE_HOST", "")
+    extra = []
     if site:
-        q = q.replace("filter: {date_geq: $since, date_leq: $until}",
-                      "filter: {date_geq: $since, date_leq: $until, siteTag: $site}")
-        q = q.replace("query($account: String!, $since: Date!, $until: Date!)",
-                      "query($account: String!, $since: Date!, $until: Date!, $site: String!)")
+        extra.append("siteTag: $site")
         variables["site"] = site
+    if host:
+        extra.append("requestHost: $host")
+        variables["host"] = host
+    if extra:
+        q = q.replace("filter: {date_geq: $since, date_leq: $until}",
+                      "filter: {date_geq: $since, date_leq: $until, " + ", ".join(extra) + "}")
+        decl = ["$account: String!", "$since: Date!", "$until: Date!"]
+        if site: decl.append("$site: String!")
+        if host: decl.append("$host: String!")
+        q = q.replace("query($account: String!, $since: Date!, $until: Date!)",
+                      "query(" + ", ".join(decl) + ")")
+    if host:
+        print("  host 过滤: %s" % host)
     resp = gql(token, q, variables)
     if not resp or resp.get("errors"):
         errs = (resp or {}).get("errors") or []
@@ -204,7 +219,7 @@ def main():
           % (len(daily), len(rows(resp, "paths")), len(rows(resp, "referers")),
              len(rows(resp, "countries")), len(rows(resp, "devices"))))
 
-    old = load_history(DATA)
+    old = load_history(out_path)
     views = old.get("views") or {}
 
     added = 0
@@ -255,10 +270,10 @@ def main():
     if dry:
         print("  (dry-run) 不写文件")
         return 0
-    os.makedirs(os.path.dirname(DATA), exist_ok=True)
-    with open(DATA, "w", encoding="utf-8") as fh:
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1, sort_keys=True)
-    print("  已写入 %s" % os.path.relpath(DATA, ROOT))
+    print("  已写入 %s" % os.path.relpath(out_path, ROOT))
     return 0
 
 

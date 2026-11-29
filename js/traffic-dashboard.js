@@ -90,7 +90,8 @@
 
     var html = ['<style>' + STYLE + '</style>'];
     html.push('<p style="opacity:.7;margin:0 0 4px">本站访问统计'
-      + '不使用 cookie、不采集个人身份信息、不做跨站追踪，只保留按天聚合的浏览量与来源。</p>');
+      + '不使用 cookie、不采集个人身份信息、不做跨站追踪，只保留按天聚合的浏览量与来源。'
+      + '口径：仅 <code>xcoco.cc</code> 主域（不含 km / admin 等子站），数据自 RUM 站点建立当天开始累积。</p>');
 
     html.push('<div class="td-cards">'
       + card('累计浏览量', num(d.total_views), 'PV')
