@@ -41,7 +41,7 @@ jobs:
         run: |
           if [ -z "$T" ]; then
             echo "ready=no" >> "$GITHUB_OUTPUT"
-            echo "::warning title=流量采集已跳过::仓库没有配置 CF_API_TOKEN / CF_ACCOUNT_TAG，看板保持空数据。配好 secrets 后本任务会自动开始累积。"
+            echo "::warning title=流量采集已跳过::仓库没有配置 CF_API_TOKEN / CF_ACCOUNT_TAG / CF_SITE_TAG，看板保持空数据。配好 secrets 后本任务会自动开始累积。"
           else
             echo "ready=yes" >> "$GITHUB_OUTPUT"
           fi
@@ -51,11 +51,12 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_TAG: ${{ secrets.CF_ACCOUNT_TAG }}
+          CF_SITE_TAG: ${{ secrets.CF_SITE_TAG }}
         run: |
           ARGS="--days 30"
-          if [ -n "$CF_ACCOUNT_TAG" ]; then
-            ARGS="$ARGS --account $CF_ACCOUNT_TAG"
-          fi
+          if [ -n "$CF_ACCOUNT_TAG" ]; then ARGS="$ARGS --account $CF_ACCOUNT_TAG"; fi
+          # 必须按 siteTag 过滤：账户下还有别的 RUM 站点，不过滤会把别人的流量算进来
+          if [ -n "$CF_SITE_TAG" ]; then ARGS="$ARGS --site $CF_SITE_TAG"; fi
           python3 tools/fetch-cf-analytics.py $ARGS
 
       - name: 有变化才提交

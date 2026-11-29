@@ -181,8 +181,18 @@ def main():
 
     until = datetime.now(timezone.utc).date()
     since = until - timedelta(days=days)
-    resp = gql(token, QUERY, {"account": account,
-                              "since": since.isoformat(), "until": until.isoformat()})
+
+    # site 非空时按 siteTag 过滤。账户下可能有多个 RUM 站点（其它的域名/项目），
+    # 不过滤就会把别人的流量算进本站看板。
+    q = QUERY
+    variables = {"account": account, "since": since.isoformat(), "until": until.isoformat()}
+    if site:
+        q = q.replace("filter: {date_geq: $since, date_leq: $until}",
+                      "filter: {date_geq: $since, date_leq: $until, siteTag: $site}")
+        q = q.replace("query($account: String!, $since: Date!, $until: Date!)",
+                      "query($account: String!, $since: Date!, $until: Date!, $site: String!)")
+        variables["site"] = site
+    resp = gql(token, q, variables)
     if not resp or resp.get("errors"):
         errs = (resp or {}).get("errors") or []
         print("  ! 查询失败：" + json.dumps(errs[:2], ensure_ascii=False)[:300], file=sys.stderr)
