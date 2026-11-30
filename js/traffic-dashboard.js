@@ -10,8 +10,11 @@
     + '.td-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 26px}'
     + '.td-card{background:rgba(255,255,255,.05);border-radius:12px;padding:16px 18px}'
     + '.td-card .k{font-size:12px;opacity:.62;letter-spacing:.02em}'
-    + '.td-card .v{font-size:26px;font-weight:700;margin-top:6px}'
+    + '.td-card .v{font-size:26px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap}'
     + '.td-card .u{font-size:12px;opacity:.55;margin-left:4px;font-weight:400}'
+    + '#article-container .td-t a,#page .td-t a{text-decoration:none!important;border-bottom:none!important;background-image:none!important}'
+    + '#article-container .td-t a::after,#page .td-t a::after{display:none!important}'
+    + '.td-chart svg{max-width:100%;height:auto;display:block}'
     + '.td-h{font-size:16px;font-weight:600;margin:26px 0 10px;display:flex;align-items:baseline;gap:10px}'
     + '.td-h small{font-size:12px;font-weight:400;opacity:.55}'
     + '.td-chart{background:rgba(255,255,255,.04);border-radius:12px;padding:14px 10px 6px}'
@@ -97,7 +100,7 @@
       + card('累计浏览量', num(d.total_views), 'PV')
       + card('累计访问次数', num(d.total_uniques_sum_daily), '按日累计的会话数')
       + card('统计天数', num(d.days_tracked), '天')
-      + card('数据更新', (d.updated || '').slice(0, 10), (d.updated || '').slice(11, 16) + ' UTC')
+      + card('数据更新', (d.updated || '').slice(5, 10), (d.updated || '').slice(11, 16) + ' UTC')
       + '</div>');
 
     if (days.length) {
