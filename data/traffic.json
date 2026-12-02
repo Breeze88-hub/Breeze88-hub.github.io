@@ -1,22 +1,22 @@
 {
  "countries": [
   {
-   "count": 430,
+   "count": 500,
    "country": "US",
-   "uniques": 200
+   "uniques": 220
   },
   {
-   "count": 260,
+   "count": 270,
    "country": "CN",
-   "uniques": 110
+   "uniques": 120
   }
  ],
  "days_tracked": 7,
  "devices": [
   {
-   "count": 610,
+   "count": 690,
    "device": "mobile",
-   "uniques": 230
+   "uniques": 260
   },
   {
    "count": 80,
@@ -34,6 +34,10 @@
    "2026-11-27": {
     "count": 20,
     "uniques": 20
+   },
+   "2026-12-02": {
+    "count": 10,
+    "uniques": 10
    }
   },
   "a2a.xcoco.cc": {
@@ -110,8 +114,8 @@
     "uniques": 10
    },
    "2026-12-02": {
-    "count": 40,
-    "uniques": 10
+    "count": 110,
+    "uniques": 30
    }
   }
  },
@@ -122,19 +126,19 @@
    "uniques": 160
   },
   {
+   "count": 200,
+   "host": "xcoco.cc",
+   "uniques": 80
+  },
+  {
    "count": 170,
    "host": "ai.xcoco.cc",
    "uniques": 50
   },
   {
-   "count": 130,
-   "host": "xcoco.cc",
-   "uniques": 60
-  },
-  {
-   "count": 100,
+   "count": 110,
    "host": "1p.xcoco.cc",
-   "uniques": 20
+   "uniques": 30
   },
   {
    "count": 20,
@@ -150,14 +154,19 @@
  "last_day": "2026-12-02",
  "paths": [
   {
-   "count": 340,
+   "count": 410,
    "path": "/",
-   "uniques": 240
+   "uniques": 270
   },
   {
    "count": 30,
    "path": "/admin/",
    "uniques": 20
+  },
+  {
+   "count": 30,
+   "path": "/stats/",
+   "uniques": 0
   },
   {
    "count": 30,
@@ -173,11 +182,6 @@
    "count": 20,
    "path": "/products",
    "uniques": 20
-  },
-  {
-   "count": 20,
-   "path": "/stats/",
-   "uniques": 0
   },
   {
    "count": 20,
@@ -277,9 +281,14 @@
  ],
  "referrers": [
   {
-   "count": 280,
+   "count": 300,
    "referrer": "(直接访问)",
-   "uniques": 280
+   "uniques": 300
+  },
+  {
+   "count": 160,
+   "referrer": "xcoco.cc",
+   "uniques": 40
   },
   {
    "count": 120,
@@ -290,11 +299,6 @@
    "count": 100,
    "referrer": "km.xcoco.cc",
    "uniques": 0
-  },
-  {
-   "count": 100,
-   "referrer": "xcoco.cc",
-   "uniques": 30
   },
   {
    "count": 80,
@@ -308,9 +312,9 @@
   }
  ],
  "source": "cloudflare-rum",
- "total_uniques_sum_daily": 310,
- "total_views": 690,
- "updated": "2026-12-02T07:38:38Z",
+ "total_uniques_sum_daily": 340,
+ "total_views": 770,
+ "updated": "2026-12-02T22:41:36Z",
  "views": {
   "2026-11-26": {
    "count": 210,
@@ -337,8 +341,8 @@
    "uniques": 10
   },
   "2026-12-02": {
-   "count": 50,
-   "uniques": 20
+   "count": 130,
+   "uniques": 50
   }
  }
 }
