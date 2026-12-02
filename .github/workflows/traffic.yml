@@ -54,8 +54,8 @@ jobs:
           CF_SITE_TAG: ${{ secrets.CF_SITE_TAG }}
         run: |
           # 产物仓里脚本在仓库根跑，数据文件就是根的 data/traffic.json
-          # 只采主域：看板是对外数据页，不展示子域与内部后台路径
-          ARGS="--days 30 --host xcoco.cc --out data/traffic.json"
+          # 统计 zone 下全部子域的流量总量（界面上不展示域名细节）
+          ARGS="--days 30 --out data/traffic.json"
           if [ -n "$CF_ACCOUNT_TAG" ]; then ARGS="$ARGS --account $CF_ACCOUNT_TAG"; fi
           # 必须按 siteTag 过滤：账户下还有别的 RUM 站点，不过滤会把别人的流量算进来
           if [ -n "$CF_SITE_TAG" ]; then ARGS="$ARGS --site $CF_SITE_TAG"; fi

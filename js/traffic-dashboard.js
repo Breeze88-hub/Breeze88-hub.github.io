@@ -85,6 +85,20 @@
     return h.join('');
   }
 
+  // 来源脱敏：看板只给"流量从哪来"的类别，不暴露具体域名/子域
+  function maskReferrer(r) {
+    var v = String(r || '').trim();
+    if (!v || v === '(直接访问)' || v === 'direct') return '直接访问';
+    if (/(^|\.)xcoco\.cc$/i.test(v)) return '站内跳转';
+    return '外部站点';
+  }
+
+  // 热门页面只展示本站公开路径，子站/后台的路径一律不出现
+  var PUBLIC_PATH = /^\/($|blog|shop|stats|about|archives|categories|tags|nav)/i;
+  function isPublicPath(p) {
+    return PUBLIC_PATH.test(String(p || ''));
+  }
+
   function render(d) {
     var days = Object.keys(d.views || {}).sort();
     var hasData = days.some(function (k) { return (d.views[k] || {}).count > 0; });
@@ -94,7 +108,7 @@
     var html = ['<style>' + STYLE + '</style>'];
     html.push('<p style="opacity:.7;margin:0 0 4px">本站访问统计'
       + '不使用 cookie、不采集个人身份信息、不做跨站追踪，只保留按天聚合的浏览量与来源。'
-      + '口径：仅 <code>xcoco.cc</code> 本站访问，数据自接入当天开始累积。</p>');
+      + '只统计流量，不记录访问者身份，也不展示具体站点/域名。</p>');
 
     html.push('<div class="td-cards">'
       + card('累计浏览量', num(d.total_views), 'PV')
@@ -115,12 +129,23 @@
         + '</div><div id="td-svg"></div><small id="td-host-note" style="opacity:.55;display:block;padding:2px 8px 6px">当前曲线：本站合计</small></div>');
     }
 
-    html.push(table('热门页面', '最近 30 天', d.paths || [], ['页面'], null, function (r) {
+    var publicPaths = (d.paths || []).filter(function (r) { return isPublicPath(r.path); });
+    html.push(table('热门页面', '最近 30 天', publicPaths, ['页面'], null, function (r) {
       return '<a href="' + esc(r.path) + '">' + esc(r.path) + '</a>';
     }));
 
     html.push('<div class="td-2col">');
-    html.push(table('流量来源', '最近 30 天', d.referrers || [], ['来源'], null, function (r) {
+    // 来源按类别汇总（直接访问 / 站内跳转 / 外部站点），不显示任何域名
+    var refAgg = {};
+    (d.referrers || []).forEach(function (r) {
+      var k = maskReferrer(r.referrer);
+      if (!refAgg[k]) refAgg[k] = { referrer: k, count: 0, uniques: 0 };
+      refAgg[k].count += r.count || 0;
+      refAgg[k].uniques += r.uniques || 0;
+    });
+    var refRows = Object.keys(refAgg).map(function (k) { return refAgg[k]; })
+      .sort(function (a, b) { return b.count - a.count; });
+    html.push(table('流量来源', '最近 30 天（按类别）', refRows, ['来源'], null, function (r) {
       return esc(r.referrer);
     }));
     html.push(table('访客地区', '最近 30 天', d.countries || [], ['国家 / 地区'], null, function (r) {
