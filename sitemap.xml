@@ -11,6 +11,15 @@
   </url>
   
   <url>
+    <loc>https://xcoco.cc/categories/index.html</loc>
+    
+    <lastmod>2026-11-24</lastmod>
+    
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  
+  <url>
     <loc>https://xcoco.cc/blog/index.html</loc>
     
     <lastmod>2026-11-29</lastmod>
@@ -23,15 +32,6 @@
     <loc>https://xcoco.cc/archives/index.html</loc>
     
     <lastmod>2026-11-29</lastmod>
-    
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  
-  <url>
-    <loc>https://xcoco.cc/categories/index.html</loc>
-    
-    <lastmod>2026-11-24</lastmod>
     
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
@@ -59,15 +59,6 @@
     <loc>https://xcoco.cc/shop/index.html</loc>
     
     <lastmod>2026-11-29</lastmod>
-    
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  
-  <url>
-    <loc>https://xcoco.cc/stats/index.html</loc>
-    
-    <lastmod>2026-11-24</lastmod>
     
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
