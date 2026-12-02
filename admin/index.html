@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>xcoco 管理台</title>
+<meta name="description" content="xcoco 自用后台入口。">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#5b7cff">
+<link rel="icon" href="/img/favicon.png">
+<link rel="stylesheet" href="/css/nav.css">
+<style>
+  /* 管理台：和前台同一套样式，只把强调色换成琥珀色，避免误以为是对外页面 */
+  :root{ --brand:#f59e0b; --brand-2:#ef4444; }
+  body{ background:
+    radial-gradient(900px 500px at 85% -10%, rgba(245,158,11,.16), transparent 60%),
+    radial-gradient(700px 420px at 5% 10%, rgba(239,68,68,.12), transparent 60%),
+    var(--bg); }
+  .badge-secure{
+    display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ok);
+    border:1px solid rgba(53,208,127,.35);background:rgba(53,208,127,.08);
+    padding:2px 9px;border-radius:999px;margin-left:8px;vertical-align:2px;
+  }
+  .back{color:var(--muted);text-decoration:none;font-size:13px}
+  .back:hover{color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><span>a</span></div>
+    <div class="titles">
+      <h1>xcoco 管理台 <span class="badge-secure">Cloudflare Access 保护</span></h1>
+      <p>自用后台与接口入口 · 仅授权邮箱可访问</p>
+    </div>
+    <label class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="搜索后台 / 域名…" autocomplete="off">
+    </label>
+  </header>
+
+  <section class="group">
+    <div class="group-head"><h2>服务器与运维</h2><span class="tag private">私有</span></div>
+    <div class="grid">
+      <a class="card" href="https://1p.xcoco.cc/" target="_blank" rel="noopener" data-key="1Panel 面板 运维 容器 服务器 1p">
+        <div class="ico i-panel">1P</div>
+        <div class="meta">
+          <div class="name">1Panel 面板 <i class="dot bad"></i></div>
+          <div class="host">1p.xcoco.cc</div>
+          <div class="desc">容器 / 站点 / 数据库（探测时连不上）</div>
+        </div>
+      </a>
+
+      <a class="card" href="https://pm.xcoco.cc/" target="_blank" rel="noopener" data-key="pm 受保护 认证 项目">
+        <div class="ico i-web">P</div>
+        <div class="meta">
+          <div class="name">pm 服务 <i class="dot warn"></i></div>
+          <div class="host">pm.xcoco.cc</div>
+          <div class="desc">基础认证保护（401）</div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="group">
+    <div class="group-head"><h2>业务后台</h2><span class="tag private">私有</span></div>
+    <div class="grid">
+      <a class="card" href="https://km.xcoco.cc/admin/" target="_blank" rel="noopener" data-key="卡密商城后台 km admin 商品 订单 独角数卡">
+        <div class="ico i-shop">商</div>
+        <div class="meta">
+          <div class="name">卡密商城后台</div>
+          <div class="host">km.xcoco.cc/admin</div>
+          <div class="desc">商品 / 订单 / 发货配置</div>
+        </div>
+      </a>
+
+      <a class="card" href="https://zf.xcoco.cc/admin/" target="_blank" rel="noopener" data-key="易支付后台 zf admin 商户 通道 结算">
+        <div class="ico i-pay">付</div>
+        <div class="meta">
+          <div class="name">易支付后台</div>
+          <div class="host">zf.xcoco.cc/admin</div>
+          <div class="desc">商户 / 通道 / 订单查询</div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="group">
+    <div class="group-head"><h2>机器人与接口</h2><span class="tag private">私有</span></div>
+    <div class="grid">
+      <a class="card" href="https://aut.xcoco.cc/admin" target="_blank" rel="noopener" data-key="AutMan 机器人 bot aut 插件 指令">
+        <div class="ico i-bot">A</div>
+        <div class="meta">
+          <div class="name">AutMan 机器人 <i class="dot ok"></i></div>
+          <div class="host">aut.xcoco.cc/admin</div>
+          <div class="desc">插件 / 指令 / 消息</div>
+        </div>
+      </a>
+
+      <a class="card" href="https://ai.xcoco.cc/" target="_blank" rel="noopener" data-key="AI 模型 接口 ai 中转">
+        <div class="ico i-ai">AI</div>
+        <div class="meta">
+          <div class="name">AI 服务 <i class="dot bad"></i></div>
+          <div class="host">ai.xcoco.cc</div>
+          <div class="desc">模型接口 / 中转（证书 526）</div>
+        </div>
+      </a>
+
+      <a class="card" href="https://a2a.xcoco.cc/" target="_blank" rel="noopener" data-key="a2a agent2api 网关">
+        <div class="ico i-auth">a2</div>
+        <div class="meta">
+          <div class="name">a2a 网关 <i class="dot ok"></i></div>
+          <div class="host">a2a.xcoco.cc</div>
+          <div class="desc">agent2api 入口</div>
+        </div>
+      </a>
+
+      <a class="card" href="https://api.xcoco.cc/" target="_blank" rel="noopener" data-key="api 接口 服务端">
+        <div class="ico i-api">API</div>
+        <div class="meta">
+          <div class="name">API 域名 <i class="dot bad"></i></div>
+          <div class="host">api.xcoco.cc</div>
+          <div class="desc">接口服务（证书 526）</div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <div class="empty" id="empty" style="display:none">没有匹配的入口</div>
+
+  <footer>
+    <a class="back" href="/">← 返回服务台</a>
+    <span>状态为 2026-12-02 手动快照；<code>noindex</code> 已设，勿在公开渠道分享本页</span>
+  </footer>
+</div>
+
+<script>
+  const q = document.getElementById('q');
+  const cards = [...document.querySelectorAll('.card')];
+  const groups = [...document.querySelectorAll('.group')];
+  const empty = document.getElementById('empty');
+  q.addEventListener('input', () => {
+    const v = q.value.trim().toLowerCase();
+    let hit = 0;
+    cards.forEach(c => {
+      const k = ((c.dataset.key || '') + ' ' + c.textContent).toLowerCase();
+      const show = !v || k.includes(v);
+      c.style.display = show ? '' : 'none';
+      if (show) hit++;
+    });
+    groups.forEach(g => {
+      g.style.display = [...g.querySelectorAll('.card')].some(c => c.style.display !== 'none') ? '' : 'none';
+    });
+    empty.style.display = hit ? 'none' : '';
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+  });
+</script>
+</body>
+</html>
