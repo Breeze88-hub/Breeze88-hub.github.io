@@ -394,9 +394,9 @@ a.km-card-link:hover {
 
 /* 悬浮入口放左下角：右侧竖排是主题自带的设置/目录/回顶按钮，放右边必然重叠 */
 #km-fab {
-  right: 20px;
-  left: auto;
-  bottom: 200px;
+  right: auto;
+  left: 22px;
+  bottom: 26px;
 }
 /* 手机端：整条贴底太压正文，改成右下角小胶囊（只留「商城」两字），遮挡最小 */
 @media screen and (max-width: 768px) {
@@ -450,4 +450,58 @@ a.km-card-link:hover {
   border-radius: 6px;
   padding: 2px 7px;
   margin-bottom: 8px;
+}
+
+/* ===== 首页顶部背景（用户提供的两张图：桌面横版 / 手机竖版）===== */
+/* 只给首页页头铺背景：首页正文里放了 .home-hero-flag 标记 */
+body:has(.home-hero-flag) #page-header {
+  background-image: url(/img/home-bg.jpg) !important;
+  background-position: center top !important;
+  background-size: cover !important;
+}
+#page-header.not-home-page,
+#page-header.post-bg {
+  background-position: center top !important;
+  background-size: cover !important;
+}
+@media screen and (max-width: 768px) {
+  body:has(.home-hero-flag) #page-header {
+    background-image: url(/img/home-bg-mobile.jpg) !important;
+    background-position: center 62% !important;
+    background-size: cover !important;
+    min-height: 300px !important;
+  }
+  /* 手机上 home_top 的那两个宽色块胶囊很占屏，且和正文卡片重复；手机只留背景 + 正文 */
+  body:has(.home-hero-flag) #home_top {
+    display: none !important;
+  }
+}
+/* 亮色照片当底色时压一层暗角，保证导航与标题可读（主题自带遮罩不够时兜底） */
+#page-header.not-home-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 12, 32, 0.42) 0%, rgba(8, 12, 32, 0.28) 45%, rgba(8, 12, 32, 0.62) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+
+/* 首页横幅里的两个分类胶囊：均分整行，不要挤在左边 */
+#home_top .categoryGroup {
+  display: flex !important;
+  gap: 14px !important;
+}
+#home_top .categoryItem {
+  flex: 1 1 0 !important;
+  width: auto !important;
+}
+#home_top .categoryButton {
+  width: 100% !important;
+  justify-content: center !important;
+}
+
+/* 首页已经有胶囊 + 横幅卡 + 主按钮三处商城入口，悬浮胶囊在首页纯属遮挡 */
+body:has(.home-hero-flag) #km-fab {
+  display: none !important;
 }
