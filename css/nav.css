@@ -100,3 +100,25 @@
   padding-bottom: 1px;
 }
 .admin-link:hover{ color: var(--brand); border-bottom-color: var(--brand); }
+
+/* ===== 内容页（关于 / 商城说明）标题与正文 ===== */
+.page-head { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+.page-head h1 { margin:0; font-size:22px; font-weight:700; }
+.page-head .back { margin-left:auto; font-size:13px; color:var(--muted); text-decoration:none; border-bottom:1px dashed rgba(128,128,128,.4); padding-bottom:1px; }
+.page-head .back:hover { color:var(--brand); border-bottom-color:var(--brand); }
+.page-lede { margin:0 0 22px; color:var(--muted); font-size:13.5px; line-height:1.75; }
+
+.article { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px 24px; }
+.article h2 { margin:26px 0 10px; font-size:16px; font-weight:700; }
+.article h2:first-child { margin-top:0; }
+.article p { margin:0 0 12px; line-height:1.85; }
+.article ul, .article ol { margin:0 0 14px; padding-left:20px; line-height:1.9; }
+.article li { margin-bottom:4px; }
+.article a { color:var(--brand); text-decoration:none; border-bottom:1px solid rgba(66,90,239,.3); }
+.article a:hover { border-bottom-color:var(--brand); }
+.article code { background:var(--panel-2); border:1px solid var(--line); border-radius:5px; padding:1px 5px; font-size:.9em; }
+.article blockquote { margin:0 0 14px; padding:10px 14px; border-left:3px solid var(--brand); background:var(--panel-2); border-radius:0 8px 8px 0; color:var(--muted); }
+@media screen and (max-width:640px){
+  .article { padding:18px 16px; }
+  .page-head h1 { font-size:19px; }
+}
