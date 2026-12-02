@@ -148,3 +148,8 @@
   .rd-actions .rd-btn-box > a { display: block; text-align: center; }
   .rd-actions-center .rd-btn-box { width: auto; }
 }
+
+/* 看板是数据页，不放业务入口（悬浮胶囊） */
+body:has(.stats-page-flag) #km-fab {
+  display: none !important;
+}

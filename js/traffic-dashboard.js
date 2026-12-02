@@ -85,42 +85,6 @@
     return h.join('');
   }
 
-  // 按域名汇总：host_views 是「域名 → 日期 → {count, uniques}」的累积结构
-  function hostStats(d) {
-    var hv = d.host_views || {};
-    var arr = Object.keys(hv).map(function (h) {
-      var days = hv[h] || {};
-      var pv = 0, uv = 0, series = {};
-      Object.keys(days).forEach(function (k) {
-        var c = days[k].count || 0;
-        pv += c;
-        uv += days[k].uniques || 0;
-        series[k] = { count: c, uniques: days[k].uniques || 0 };
-      });
-      return { host: h, count: pv, uniques: uv, series: series };
-    }).filter(function (x) { return x.count > 0 || x.uniques > 0; });
-    arr.sort(function (a, b) { return b.count - a.count; });
-    return arr;
-  }
-
-  function hostTable(arr) {
-    var h = ['<div class="td-h">按域名<small>全部累积 · 同一 RUM 站点下的所有子域，点一行切换上方曲线</small></div>'];
-    if (!arr.length) {
-      h.push('<div class="td-empty">暂无分域名数据</div>');
-      return h.join('');
-    }
-    var total = arr.reduce(function (s, x) { return s + x.count; }, 0) || 1;
-    h.push('<table class="td-t td-hosts"><thead><tr><th>域名</th><th class="n">浏览</th><th class="n">会话</th><th class="n">占比</th></tr></thead><tbody>');
-    arr.forEach(function (r, i) {
-      var pct = (r.count / total * 100).toFixed(1) + '%';
-      h.push('<tr data-host="' + esc(r.host) + '" data-idx="' + i + '" style="cursor:pointer">'
-        + '<td>' + esc(r.host) + '</td><td class="n">' + num(r.count) + '</td>'
-        + '<td class="n">' + num(r.uniques) + '</td><td class="n">' + pct + '</td></tr>');
-    });
-    h.push('</tbody></table>');
-    return h.join('');
-  }
-
   function render(d) {
     var days = Object.keys(d.views || {}).sort();
     var hasData = days.some(function (k) { return (d.views[k] || {}).count > 0; });
@@ -130,7 +94,7 @@
     var html = ['<style>' + STYLE + '</style>'];
     html.push('<p style="opacity:.7;margin:0 0 4px">本站访问统计'
       + '不使用 cookie、不采集个人身份信息、不做跨站追踪，只保留按天聚合的浏览量与来源。'
-      + '口径：<code>xcoco.cc</code> 整个域名下的<b>所有子域</b>（含 km / zf / ai / aut 等），数据自 RUM 站点建立当天开始累积。</p>');
+      + '口径：仅 <code>xcoco.cc</code> 本站访问，数据自接入当天开始累积。</p>');
 
     html.push('<div class="td-cards">'
       + card('累计浏览量', num(d.total_views), 'PV')
@@ -138,9 +102,6 @@
       + card('统计天数', num(d.days_tracked), '天')
       + card('数据更新', (d.updated || '').slice(5, 10), (d.updated || '').slice(11, 16) + ' UTC')
       + '</div>');
-
-    var hosts = hostStats(d);
-    html.push(hostTable(hosts));
 
     if (days.length) {
       var series = [
@@ -151,7 +112,7 @@
       html.push('<div class="td-chart"><div class="td-legend">'
         + '<span><i style="background:#38bdf8"></i>页面浏览量 PV</span>'
         + '<span><i style="background:#34d399"></i>访问次数（会话）</span>'
-        + '</div><div id="td-svg"></div><small id="td-host-note" style="opacity:.55;display:block;padding:2px 8px 6px">当前曲线：全部子域合计</small></div>');
+        + '</div><div id="td-svg"></div><small id="td-host-note" style="opacity:.55;display:block;padding:2px 8px 6px">当前曲线：本站合计</small></div>');
     }
 
     html.push(table('热门页面', '最近 30 天', d.paths || [], ['页面'], null, function (r) {
@@ -181,23 +142,6 @@
     var box = document.getElementById('td-svg');
     if (box && days.length) box.innerHTML = lineChart(days, series, 780, 240);
 
-    // 点「按域名」的某一行 → 上方曲线切到该域名
-    root.querySelectorAll('.td-hosts tbody tr').forEach(function (tr) {
-      tr.addEventListener('click', function () {
-        var host = tr.getAttribute('data-host');
-        var target = hosts.filter(function (x) { return x.host === host; })[0];
-        if (!box || !target) return;
-        var keys = Object.keys(target.series).sort();
-        box.innerHTML = lineChart(keys,
-          [{ name: host + ' PV', color: '#38bdf8', data: keys.map(function (k) { return target.series[k].count; }) },
-           { name: host + ' 会话', color: '#34d399', data: keys.map(function (k) { return target.series[k].uniques; }), dash: true }],
-          780, 240);
-        root.querySelectorAll('.td-hosts tbody tr').forEach(function (x) { x.style.background = ''; });
-        tr.style.background = 'rgba(56,189,248,.12)';
-        var note = document.getElementById('td-host-note');
-        if (note) note.textContent = '当前曲线：' + host + '（再点表格其他行可切换）';
-      });
-    });
   }
 
   function card(k, v, u) {
