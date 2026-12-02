@@ -64,8 +64,8 @@ jobs:
       - name: 有变化才提交
         if: steps.cfg.outputs.ready == 'yes'
         run: |
-          git config user.name  "Breeze88-hub"
-          git config user.email "Breeze88-hub@users.noreply.github.com"
+          git config user.name  "xcoco-hub"
+          git config user.email "xcoco-hub@users.noreply.github.com"
           git add data/traffic.json
           if git diff --staged --quiet; then
             echo "数据无变化，跳过提交"

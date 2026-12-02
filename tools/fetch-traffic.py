@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-OWNER_REPO = os.environ.get("TRAFFIC_REPO", "Breeze88-hub/Breeze88-hub.github.io")
+OWNER_REPO = os.environ.get("TRAFFIC_REPO", "xcoco-hub/xcoco-hub.github.io")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "source", "data", "traffic.json")
 API = "https://api.github.com"
