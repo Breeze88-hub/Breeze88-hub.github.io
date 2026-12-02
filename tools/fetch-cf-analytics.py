@@ -134,6 +134,24 @@ query($account: String!, $since: Date!, $until: Date!) {
         sum { visits }
         dimensions { deviceType }
       }
+      hosts: rumPageloadEventsAdaptiveGroups(
+        limit: 60
+        filter: {date_geq: $since, date_leq: $until}
+        orderBy: [count_DESC]
+      ) {
+        count
+        sum { visits }
+        dimensions { requestHost }
+      }
+      hostDaily: rumPageloadEventsAdaptiveGroups(
+        limit: 4000
+        filter: {date_geq: $since, date_leq: $until}
+        orderBy: [date_ASC]
+      ) {
+        count
+        sum { visits }
+        dimensions { date requestHost }
+      }
     }
   }
 }
@@ -215,8 +233,8 @@ def main():
             return 1
 
     daily = rows(resp, "daily")
-    print("  每日 %d 条 / 路径 %d / 来源 %d / 国家 %d / 设备 %d"
-          % (len(daily), len(rows(resp, "paths")), len(rows(resp, "referers")),
+    print("  域名 %d 个 / 每日 %d 条 / 路径 %d / 来源 %d / 国家 %d / 设备 %d"
+          % (len(rows(resp, "hosts")), len(daily), len(rows(resp, "paths")), len(rows(resp, "referers")),
              len(rows(resp, "countries")), len(rows(resp, "devices"))))
 
     old = load_history(out_path)
@@ -235,6 +253,24 @@ def main():
             added += 1
         else:
             # CF 会回填/修正当天数据，取较大值避免把已统计的量改小
+            cur["count"] = max(cur.get("count", 0), cnt)
+            cur["uniques"] = max(cur.get("uniques", 0), vis)
+
+    # 按域名按天累积（同一 RUM 站点下所有子域都在这里，km / zf / aut 这些）
+    host_views = old.get("host_views") or {}
+    for r in rows(resp, "hostDaily"):
+        dims = r.get("dimensions") or {}
+        day = dims.get("date")
+        h = dims.get("requestHost") or "(未知)"
+        if not day:
+            continue
+        cnt = r.get("count") or 0
+        vis = (r.get("sum") or {}).get("visits") or 0
+        hv = host_views.setdefault(h, {})
+        cur = hv.get(day)
+        if cur is None:
+            hv[day] = {"count": cnt, "uniques": vis}
+        else:
             cur["count"] = max(cur.get("count", 0), cnt)
             cur["uniques"] = max(cur.get("uniques", 0), vis)
 
@@ -260,6 +296,11 @@ def main():
                        "count": r.get("count") or 0,
                        "uniques": (r.get("sum") or {}).get("visits") or 0}
                       for r in rows(resp, "countries")],
+        "hosts": [{"host": (r.get("dimensions") or {}).get("requestHost") or "(未知)",
+                   "count": r.get("count") or 0,
+                   "uniques": (r.get("sum") or {}).get("visits") or 0}
+                  for r in rows(resp, "hosts")],
+        "host_views": {h: v for h, v in sorted(host_views.items())},
         "devices": [{"device": (r.get("dimensions") or {}).get("deviceType") or "(未知)",
                      "count": r.get("count") or 0,
                      "uniques": (r.get("sum") or {}).get("visits") or 0}

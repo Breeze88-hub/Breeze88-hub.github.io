@@ -2,18 +2,18 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   
   <url>
-    <loc>https://xcoco.cc/archives/index.html</loc>
+    <loc>https://xcoco.cc/about/index.html</loc>
     
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-11-24</lastmod>
     
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   
   <url>
-    <loc>https://xcoco.cc/about/index.html</loc>
+    <loc>https://xcoco.cc/archives/index.html</loc>
     
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>2026-11-29</lastmod>
     
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
@@ -40,7 +40,7 @@
   <url>
     <loc>https://xcoco.cc/data/traffic.json</loc>
     
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-12-02</lastmod>
     
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
