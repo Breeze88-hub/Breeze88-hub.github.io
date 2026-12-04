@@ -78,6 +78,18 @@
     var u = String(s.url || '');
     var proto = scheme(u);
     var copy = proto && !/^https?$/i.test(proto);
+
+    // 带 slug 的卡片（联系我 / 机器人）统一走 /go/<slug>：
+    // 号码和深链都在服务端，HTML 里只有一个 slug。落地页/跳转由后端决定。
+    if (s.slug) {
+      return '<a class="card" href="/go/' + esc(s.slug) + '" target="_blank" rel="noopener"' +
+        ' data-key="' + esc((s.name || '') + ' ' + (s.note || '') + ' ' + (s.desc || '')) + '">' +
+        '<div class="ico ' + esc(s.color || 'i-web') + '">' + esc(s.icon || '·') + '</div>' +
+        '<div class="meta"><div class="name">' + esc(s.name) + '</div>' +
+        (s.note || s.desc ? '<div class="desc">' + esc(s.note || s.desc) + '</div>' : '') +
+        '</div></a>';
+    }
+
     var host = copy ? copyValue(u) : (isExternal(u) ? u.replace(/^https?:\/\//, '').replace(/\/$/, '') : u);
     var external = isExternal(u) ? ' target="_blank" rel="noopener"' : '';
     var probeAttr = s.probe ? ' data-host="' + esc(s.id) + '"' : '';

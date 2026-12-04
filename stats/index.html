@@ -108,6 +108,15 @@
       <div class="panel"><h2>设备类型 <small>最近 30 天</small></h2><div id="t-device"></div></div>
     </div>
 
+    <div class="panel" style="margin-top:18px">
+      <h2>联系入口点击 <small>最近 30 天 · 来自 /go 中转与复制按钮</small></h2>
+      <div id="t-clicks"><div class="empty">正在读取…</div></div>
+      <p class="foot" style="margin:12px 0 0;padding:0;border:0">
+        「跳转」= 点了直接 302 走；「扫码页」= 停在落地页看二维码；「复制」= 复制了号码/ID。
+        不记录 IP 和完整 UA，只记设备家族与来源站点。
+      </p>
+    </div>
+
     <p class="foot" id="foot"></p>
   </div>
 </div>
@@ -220,6 +229,39 @@
   function card(k, v, u) {
     return '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '<small>' + u + '</small></div></div>';
   }
+
+  // ---- 联系入口点击（来自 D1 clicks 表，和 RUM 流量是两套数据）----
+  function renderClicks(d) {
+    var box = document.getElementById('t-clicks');
+    var ch = (d && d.channels) || [];
+    if (!ch.length) {
+      box.innerHTML = '<div class="empty">最近 30 天还没有联系入口的点击记录</div>';
+      return;
+    }
+    var t = d.total || {};
+    var h = ['<table><thead><tr><th>入口</th><th class="n">跳转</th><th class="n">扫码页</th>'
+      + '<th class="n">复制</th><th class="n">合计</th></tr></thead><tbody>'];
+    ch.forEach(function (c) {
+      h.push('<tr><td>' + esc(c.name) + ' <span style="color:var(--muted);font-size:11.5px">'
+        + esc(c.slug) + ' · ' + esc(c.group) + '</span></td>'
+        + '<td class="n">' + n(c.jump) + '</td>'
+        + '<td class="n">' + n(c.view) + '</td>'
+        + '<td class="n">' + n(c.copy) + '</td>'
+        + '<td class="n"><b>' + n(c.total) + '</b></td></tr>');
+    });
+    h.push('<tr><td><b>合计</b></td><td class="n"><b>' + n(t.jump) + '</b></td><td class="n"><b>' + n(t.view)
+      + '</b></td><td class="n"><b>' + n(t.copy) + '</b></td><td class="n"><b>' + n(t.all) + '</b></td></tr>');
+    h.push('</tbody></table>');
+    box.innerHTML = h.join('');
+  }
+
+  fetch('/api/clicks?days=30', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(renderClicks)
+    .catch(function (e) {
+      var box = document.getElementById('t-clicks');
+      if (box) box.innerHTML = '<div class="empty">读取失败（' + esc(e.message) + '）</div>';
+    });
 
   fetch('/data/traffic.json', { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })

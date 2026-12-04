@@ -147,6 +147,25 @@
         <input type="text" id="f-desc" placeholder="一句话说明这个服务干什么">
       </div>
       <div class="field">
+        <label>入口标识 slug（做 /go/&lt;slug&gt; 中转，可留空）</label>
+        <input type="text" id="f-slug" placeholder="kf / bot-qq / wx" autocomplete="off">
+        <div class="hint" id="slug-hint">填了 slug，卡片就指向 /go/&lt;slug&gt;：号码不写进首页 HTML，跳转/唤起/扫码由服务端按链接形态决定</div>
+      </div>
+      <div class="field">
+        <label>可复制内容（号码 / @username / 群号）</label>
+        <input type="text" id="f-value" placeholder="2531166077" autocomplete="off">
+        <div class="hint">只出现在 /go 落地页的「复制」按钮旁，不会进首页 HTML</div>
+      </div>
+      <div class="field">
+        <label>二维码图片（站内路径或完整 URL，可留空）</label>
+        <input type="text" id="f-qr" placeholder="/img/qr/kf.png" autocomplete="off">
+        <div class="hint">站内图放 source/img/qr/，命名建议与 slug 一致；填外链则换图不用重新部署</div>
+      </div>
+      <div class="field">
+        <label>备注（卡片上显示的一行小字）</label>
+        <input type="text" id="f-note" placeholder="通常 10 分钟内回复" autocomplete="off">
+      </div>
+      <div class="field">
         <label>状态探测地址（只用于红绿点）</label>
         <input type="text" id="f-probe" placeholder="留空则不探测；一般填站点根地址，不要带后台路径">
         <div class="hint">这里填的是「探测哪个地址判断死活」，不影响卡片点击跳转；改链接请用上面的「卡片链接」</div>
@@ -227,6 +246,31 @@
     });
   }
 
+  // 卡片右上角的小角标：一眼看出这条是「扫码」「唤起」还是普通跳转
+  function badgeHTML(s) {
+    if (!s.slug) return '';
+    var u = String(s.url || '');
+    var label = /^https?:\/\//i.test(u) ? '跳转' : u ? '唤起' : (s.qr ? '扫码' : '未配置');
+    return ' <span class="muted" style="font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 7px">'
+      + esc(s.slug) + ' · ' + label + '</span>';
+  }
+
+  // 后台实时告诉用户「这条记录点下去会发生什么」，避免填完不知道为什么不动
+  function behaviorHint() {
+    var u = $('f-url').value.trim();
+    var qr = $('f-qr').value.trim();
+    var slug = $('f-slug').value.trim();
+    var h = $('slug-hint');
+    if (!h) return;
+    var base = '填了 slug，卡片就指向 /go/&lt;slug&gt;：号码不写进首页 HTML，跳转/唤起/扫码由服务端按链接形态决定';
+    if (!slug) { h.innerHTML = base; return; }
+    var what = /^https?:\/\//i.test(u) ? '点开直接 302 跳转'
+      : u ? '点开是唤起页（JS 唤起 App，2 秒没反应自动露出二维码/号码）'
+      : qr ? '点开是扫码页（只有二维码和号码）'
+      : '这条还没配链接也没配二维码，点开会是「未配置」页';
+    h.innerHTML = base + '<br><b>当前行为：' + what + '</b>';
+  }
+
   function dotHTML(s) {
     if (!s.probe) return '';
     return ' <i class="dot" data-probe="' + esc(s.id) + '" title="检测中"></i>';
@@ -251,7 +295,7 @@
               ' title="打开 ' + esc(s.name) + '">' +
               '<div class="ico ' + esc(s.color || 'i-web') + '">' + esc(s.icon || '·') + '</div>' +
               '<div class="body">' +
-                '<div class="n">' + esc(s.name) + dotHTML(s) + '<span class="go">↗</span></div>' +
+                '<div class="n">' + esc(s.name) + dotHTML(s) + badgeHTML(s) + '<span class="go">↗</span></div>' +
                 '<div class="u">' + esc(s.url) + '</div>' +
                 (s.desc ? '<div class="d">' + esc(s.desc) + '</div>' : '') +
               '</div>' +
@@ -360,10 +404,15 @@
     $('f-desc').value = s ? (s.desc || '') : '';
     $('f-probe').value = s ? (s.probe || '') : '';
     $('f-icon').value = s ? (s.icon || '') : '';
+    $('f-slug').value = s ? (s.slug || '') : '';
+    $('f-value').value = s ? (s.value || '') : '';
+    $('f-qr').value = s ? (s.qr || '') : '';
+    $('f-note').value = s ? (s.note || '') : '';
     renderGroupSelect();
     $('f-group').value = s ? (s.group || 'other') : (groups[0] ? groups[0].id : 'other');
     $('f-color').value = s ? (s.color || 'i-shop') : 'i-shop';
     $('f-public').checked = s ? !!s.public : false;
+    behaviorHint();
     $('mask').classList.add('on');
     setTimeout(function () { $('f-name').focus(); }, 50);
   }
@@ -403,6 +452,11 @@
       .then(function () { toast('已删除，服务已移到「其它」'); load(); })
       .catch(function (err) { toast(err.message); });
   });
+  // 表单里三个字段任意变动都刷新「当前行为」提示
+  ['f-url', 'f-qr', 'f-slug'].forEach(function (id) {
+    var el = $(id);
+    if (el) el.addEventListener('input', behaviorHint);
+  });
   $('addBtn').addEventListener('click', function () { openForm(null); });
   $('cancelBtn').addEventListener('click', closeForm);
   $('mask').addEventListener('click', function (e) { if (e.target === $('mask')) closeForm(); });
@@ -420,6 +474,10 @@
       group: $('f-group').value,
       color: $('f-color').value,
       public: $('f-public').checked,
+      slug: $('f-slug').value.trim(),
+      value: $('f-value').value.trim(),
+      qr: $('f-qr').value.trim(),
+      note: $('f-note').value.trim(),
     };
     if (!body.name || !body.url) { toast('名称和地址必填'); return; }
     $('saveBtn').disabled = true;

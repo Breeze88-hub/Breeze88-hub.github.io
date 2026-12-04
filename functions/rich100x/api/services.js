@@ -16,7 +16,14 @@ const toApi = (r) => ({
   id: r.id, name: r.name, url: r.url, probe: r.probe || '', desc: r.descr || '',
   icon: r.icon || '', color: r.color || 'i-web', group: r.grp || 'other',
   public: !!r.is_public, order: r.ord || 0,
+  // 联系入口四件套
+  slug: r.slug || '', value: r.value || '', qr: r.qr || '', note: r.note || '',
 });
+
+// slug 只允许小写字母/数字/短横线，且要全局唯一（/go/<slug> 靠它定位）
+function cleanSlug(v) {
+  return String(v || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+}
 
 // 分组白名单必须来自 groups 表本身。
 // 曾经这里写死过 ['business','ops','bot','other']，导致后台改「服务器」「联系」组的服务
@@ -42,6 +49,10 @@ function clean(body, fallback = {}, allowed = null) {
     grp: wantGrp && (!allowed || allowed.has(wantGrp)) ? wantGrp : 'other',
     is_public: (src.public === true || src.public === 1 || src.public === 'true') ? 1 : 0,
     ord: Number.isFinite(+src.order) ? +src.order : 100,
+    slug: cleanSlug(src.slug),
+    value: String(src.value || '').trim().slice(0, 120),
+    qr: String(src.qr || '').trim().slice(0, 300),
+    note: String(src.note || '').trim().slice(0, 120),
   };
   if (!s.id) s.id = 'svc-' + Math.random().toString(36).slice(2, 8);
   return s;
@@ -64,10 +75,14 @@ export async function onRequestPost(context) {
   if (!s.name || !s.url) return json({ error: 'name 和 url 必填' }, 400);
   const dup = await db.prepare('SELECT id FROM services WHERE id = ?').bind(s.id).first();
   if (dup) return json({ error: 'id 已存在' }, 409);
+  if (s.slug) {
+    const taken = await db.prepare('SELECT id FROM services WHERE slug = ?').bind(s.slug).first();
+    if (taken) return json({ error: 'slug「' + s.slug + '」已被 ' + taken.id + ' 占用' }, 409);
+  }
   await db.prepare(
-    'INSERT INTO services (id,name,url,probe,descr,icon,color,grp,is_public,ord,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
+    'INSERT INTO services (id,name,url,probe,descr,icon,color,grp,is_public,ord,updated_at,slug,value,qr,note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
   ).bind(s.id, s.name, s.url, s.probe, s.descr, s.icon, s.color, s.grp, s.is_public, s.ord,
-         new Date().toISOString()).run();
+         new Date().toISOString(), s.slug, s.value, s.qr, s.note).run();
   const row = await db.prepare('SELECT * FROM services WHERE id = ?').bind(s.id).first();
   return json({ ok: true, service: toApi(row) });
 }
@@ -83,10 +98,14 @@ export async function onRequestPut(context) {
   try { body = await context.request.json(); } catch (e) { return json({ error: 'bad json' }, 400); }
   const s = clean(body, toApi(cur), await validGroups(db));
   s.id = id;
+  if (s.slug) {
+    const taken = await db.prepare('SELECT id FROM services WHERE slug = ? AND id != ?').bind(s.slug, id).first();
+    if (taken) return json({ error: 'slug「' + s.slug + '」已被 ' + taken.id + ' 占用' }, 409);
+  }
   await db.prepare(
-    'UPDATE services SET name=?,url=?,probe=?,descr=?,icon=?,color=?,grp=?,is_public=?,ord=?,updated_at=? WHERE id=?'
+    'UPDATE services SET name=?,url=?,probe=?,descr=?,icon=?,color=?,grp=?,is_public=?,ord=?,updated_at=?,slug=?,value=?,qr=?,note=? WHERE id=?'
   ).bind(s.name, s.url, s.probe, s.descr, s.icon, s.color, s.grp, s.is_public, s.ord,
-         new Date().toISOString(), id).run();
+         new Date().toISOString(), s.slug, s.value, s.qr, s.note, id).run();
   const row = await db.prepare('SELECT * FROM services WHERE id = ?').bind(id).first();
   return json({ ok: true, service: toApi(row) });
 }

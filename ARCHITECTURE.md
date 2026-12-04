@@ -15,6 +15,7 @@
 | 数据 | Cloudflare **D1** 库 `xcoco-services`（services 16 条 / groups 5 条） |
 | 页面 | 5 个纯静态 HTML + 手写 sitemap，Hexo 只当构建器（空主题 `themes/none`） |
 | 后台 | `/rich100x/`，Cloudflare Access 保护（GitHub 登录） |
+| 联系入口 | 卡片只放 `/go/<slug>`，号码/深链/二维码全在服务端（见 §4.3） |
 | 构建 | `bash tools/build.sh`（快照 → 生成 → 版本串 → 死链） |
 | 部署 | `bash tools/deploy.sh --msg "说明"`（默认会先构建） |
 | 凭据 | `/vol1/@appshare/Harness/.secrets/`（github-token / cloudflare-api-token / cloudflare-account-id / cloudflare-site-tag） |
@@ -62,6 +63,8 @@
 | `/rich100x/` | `source/rich100x/index.html` | 管理台（Access 保护，`noindex`） |
 | `/404.html` | `source/404.html` | 自定义 404 |
 | `/sitemap.xml` | `source/sitemap.xml` | **手写**，只列 `/` `/shop/` `/about/` |
+| `/go/<slug>` | `functions/go/[slug].js` | **联系入口中转**：302 跳转 / 唤起页 / 扫码页，按记录自动决定 |
+| `/go/` | `functions/go/index.js` | 入口索引（自查用，`noindex`） |
 | `/data/services.json` | 构建期生成 | 服务清单快照，别手改 |
 | `/data/traffic.json` | Actions 独占 | 流量数据，别手改（`deploy.sh` 会跳过它） |
 
@@ -110,6 +113,9 @@ curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$(cat cloudflare-
 | `GET /api/health` | `functions/api/health.js` | 公开 | 探测 `probe` 非空的地址，返回 `{id:{code,ms}}` |
 | `GET/POST/PUT/DELETE /rich100x/api/services` | `functions/rich100x/api/services.js` | Access | 服务 CRUD |
 | `GET/POST/PUT/DELETE /rich100x/api/groups` | `functions/rich100x/api/groups.js` | Access | 分组 CRUD |
+| `GET /go/<slug>` | `functions/go/[slug].js` | 公开 | 联系入口中转（302 / 唤起页 / 扫码页）+ 埋点 |
+| `POST /api/click` | `functions/api/click.js` | 公开 | 「复制号码」埋点（10 秒内同 slug+UA 去重） |
+| `GET /api/clicks?days=30` | `functions/api/clicks.js` | 公开 | 联系入口点击统计（给 `/stats/` 用） |
 
 **接口必须放在 `/rich100x/api/*` 下**：Cloudflare Access 的会话按 application 隔离，若单独保护 `/admin-api`，用户登录管理台后还会被要求二次授权，浏览器跟随跨域重定向会被 CORS 拦，页面表现为「一直读取中」。
 
@@ -131,6 +137,57 @@ curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$(cat cloudflare-
 - 5 秒超时，`redirect: manual`（302 也算活着），必须带 `Accept`（彩虹易支付对空 Accept 直接 404）
 - 探测 URL 每次带**随机** `xcoco_health=<rand>`，避免落到 CF 缓存；`cf.cacheTtl` 不要再写 0（最小合法值 60，见坑 3）
 - 首页把探测结果在 `sessionStorage` 里复用 60 秒：刷新页面不会重新打 12 个请求
+
+### 4.3 联系入口（数据驱动，加渠道不用改代码）
+
+「联系我」和「机器人」两类卡片**只放一个 href：`/go/<slug>`**。号码、深链、二维码全在 D1 里，首页 HTML 和 `/api/services` 都不出现（爬虫拿不到，`value` 字段被有意排除在公开接口之外）。
+
+`services` 表为此加了 4 列：
+
+```sql
+value  -- 可复制内容：QQ号 / @username / 群号 / wxid
+qr     -- 二维码图：站内路径 /img/qr/<slug>.png，或完整 URL（改图不用重新部署）
+slug   -- 中转标识，全局唯一，只允许 [a-z0-9-]
+note   -- 卡片上那一行小字：「通常 10 分钟内回复」「先扫码加好友」
+```
+
+`/go/<slug>` 的行为**按 `url` 的形态自动推导**，没有额外的 action 字段：
+
+| `url` 是什么 | 响应 | 埋点 |
+|---|---|---|
+| `http(s)://…` | **302 直接跳**，用户无感 | `jump` |
+| 自定义 scheme（`mqqapi://`、`weixin://`） | **200 唤起页**：JS 唤起 App，2 秒没反应自动露出二维码/号码 | `view` |
+| 空，只有 `qr` | **200 扫码页**（二维码 + 号码 + 复制） | `view` |
+| 全空 | 200「这个入口还没配置好」 | `view` |
+| slug 不存在 / `is_public=0` | 404 | 不记 |
+
+**为什么自定义 scheme 不 302**：302 到未知 scheme 各家浏览器行为不一致（Chrome 弹外部协议框、Safari 吞掉、WebView 直接拦），而且 302 之后**没法兜底**，用户就卡白屏。唤起页能兜住。
+
+当前渠道：
+
+| slug | 名称 | 分组 | 行为 | 目标 |
+|---|---|---|---|---|
+| `kf` | QQ | 联系我 | 302 跳转 | `wpa.qq.com/msgrd`（手机 QQ 内直接进聊天） |
+| `qq-group` | Q 群 | 联系我 | **未开放**（`is_public=0`，群还没建） | — |
+| `bot-qq` | QQ 机器人 | 机器人 | 302 跳转 | `wpa.qq.com/msgrd`（机器人就是普通 QQ 号）+ 二维码兜底 |
+| `bot-tg` | TG 机器人 | 机器人 | 302 跳转 | `https://t.me/King8866_bot?start=kf` |
+
+**以后加渠道（TG 客服 / 微信 / 邮箱 / 微信机器人）**：后台「+ 添加服务」填 4 个字段即可，不用改代码、不用碰 Functions：
+
+1. 名称、图标字、配色、分组
+2. `slug`（和二维码文件名保持一致）
+3. 链接（能跳就填 https，只能唤起就填 scheme，只能扫码就留空）
+4. 二维码路径（放 `source/img/qr/`，或填外链免部署）
+
+二维码规格见 `source/img/qr/README.md`。
+
+埋点表：
+
+```sql
+clicks(id, slug, ts, kind, ua, ref, country)   -- kind: jump|view|copy；ua 只存家族，不存原始 UA
+```
+
+`/stats/` 底部「联系入口点击」读 `/api/clicks`，人工和机器人分开统计 —— 这个数据能直接回答「机器人到底有没有把咨询分流掉」。
 
 ---
 
@@ -226,6 +283,8 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | 12 | `robots.txt` 指向旧仓库域名 | 博客迁移后没改，`Sitemap:` 还写 `breeze88-hub.github.io` | 改成 `https://xcoco.cc/sitemap.xml`；sitemap 改手写（插件会漏 `skip_render` 页面，还把 `data/traffic.json` 当页面） |
 | 13 | 改了 CSS 回访用户看不到 | 静态资源边缘缓存 4 小时，HTML 里的引用却**没有** `?v=` 版本串（文档写了要求，但没人实现） | `tools/stamp-assets.py` 构建期自动按内容哈希打 `?v=` |
 | 14 | 首页首屏空一下 | 卡片全靠 `/api/services`，要等 Worker + D1 | 构建期快照 `data/services.json` 先画，接口后校（§4.1） |
+| 15 | `mqqwpa://` 客服卡桌面点不动，号码还明文在 HTML 里 | 老协议 PC 端不响应；卡片直接写了 scheme | 改为 `/go/<slug>` 中转，号码移出 HTML（§4.3） |
+| 16 | 302 到自定义 scheme 用户卡白屏 | 各家浏览器对未知 scheme 处理不一致，且 302 之后无法兜底 | 自定义 scheme 一律走「唤起页 + 2 秒兜底」，不 302 |
 
 ---
 
@@ -239,6 +298,9 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | 4 | ~~CF Pages 面板里仓库显示旧名~~ **已修（2026-12-04）**：断开 Git 连接后重连 `xcoco-hub/xcoco-hub.github.io` | — |
 | 5 | KV namespace `xcoco-services` 仍绑定但代码不用 | 可删，留着当回退 |
 | 6 | `themes/anzhiyu`（3.4MB）留在仓库作备份 | 可删 |
+| 9 | Q 群还没建，`qq-group` 记录是 `is_public=0` 占位 | 建好后补 `url`（`qm.qq.com/q/…` 短码，可选）和 `qr`，把 `is_public` 改 1 |
+| 10 | 二维码图（`kf.png` / `qq-group.png` / `bot-qq.png`）还没放 | 放进 `source/img/qr/` 即生效；没有图时落地页自动降级成「号码 + 复制」 |
+| 11 | 预留渠道未建记录：TG 客服、微信、邮箱、微信机器人 | 后台加记录即可，schema 已支持（见 §4.3） |
 | 7 | `svc-y6efdk`（`proxmox.rich100x.dpdns.org`）探测偶尔 5 秒超时 | dpdns.org 解析/家宽回源慢，可把该条 `probe` 留空或放宽超时 |
 | 8 | 后台仍是 `prompt()/confirm()` 原生弹窗 | 移动端体验一般，可换页内表单；功能不受影响 |
 
@@ -302,6 +364,8 @@ curl -s https://xcoco.cc/api/services | python3 -m json.tool | head -20
 | `snapshot-services.py` | D1 → `source/data/services.json`（`--check` 只比对） |
 | `stamp-assets.py` | 给 HTML 里的静态资源引用打内容指纹 `?v=` |
 | `deadlink.py` | 站内死链扫描（会先剥掉 `<script>/<style>`） |
+| `d1-sql.py` | 把 `.sql` 逐条丢给 D1 HTTP API 执行（`--dry-run` 只看不跑） |
+| `sql/*.sql` | 数据库变更留档，按日期命名，可重复执行（幂等） |
 | `fetch-cf-analytics.py` | Actions 用：抓 CF RUM 写 `data/traffic.json` |
 | `fetch-traffic.py` | 早期 GitHub Traffic 版本，已弃用，仅留档 |
 | `theme-patch.py` / `fontsheet.py` / `gen-covers.py` / `render-svg.js` / `scrape-posts.py` / `set-cf-beacon.py` | 博客时期的一次性脚本，站点不再用（`themes/anzhiyu` 一起可清理） |
