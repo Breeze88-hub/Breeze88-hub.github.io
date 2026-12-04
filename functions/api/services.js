@@ -11,7 +11,7 @@ export async function onRequest(context) {
       headers: { 'content-type': 'application/json; charset=utf-8' },
     });
   }
-  const raw = await kv.get('services', { cacheTtl: 0 });
+  const raw = await kv.get('services', { cacheTtl: 60 });
   let data = { services: [] };
   try { data = JSON.parse(raw || '{"services":[]}'); } catch (e) {}
 
