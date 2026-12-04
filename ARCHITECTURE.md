@@ -234,7 +234,7 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | # | 问题 | 建议 |
 |---|---|---|
 | 1 | ~~`zf.xcoco.cc` 返回 404~~ **已恢复（2026-12-04 实测 200）** | — |
-| 2 | `ai.xcoco.cc`、`api.xcoco.cc` 返回 526（源站证书） | 上 ARM 查证书链（CF 回源 SSL 模式 / 源站证书过期） |
+| 2 | `ai.xcoco.cc`、`api.xcoco.cc` 返回 526 | **已定位（2026-12-04 只读排查）**：ARM 上这两个域**没有 vhost**，请求落到 `00.default.conf`（`server_name _` + `ssl_certificate data:$empty` + `ssl_ciphers aNULL`），TLS 握手必然失败 → CF 回 526。`ai` 的旧站点目录还在（`www/sites/ai.xcoco.cc/proxy/root.conf` 反代 `127.0.0.1:3000` 的 New API），但 3000 已无进程监听，vhost 也被移除；`api` 连目录都没有。**要恢复就得先有后端**（重开 New API 容器 + 重建 vhost），否则只能下掉卡片 |
 | 3 | ~~客服QQ 卡片 `mqqwpa://` 桌面点不动~~ **已修**：首页把非 http 协议的卡片改成「点击复制号码 + 轻提示」 | — |
 | 4 | ~~CF Pages 面板里仓库显示旧名~~ **已修（2026-12-04）**：断开 Git 连接后重连 `xcoco-hub/xcoco-hub.github.io` | — |
 | 5 | KV namespace `xcoco-services` 仍绑定但代码不用 | 可删，留着当回退 |
