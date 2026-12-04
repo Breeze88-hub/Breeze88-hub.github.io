@@ -2,7 +2,7 @@
  * 联系入口点击统计：GET /api/clicks?days=30
  *
  * 给 /stats/ 用。只统计 is_public=1 的 slug（内测渠道不进看板）。
- * 返回：各渠道的 jump/view/copy 次数、按天趋势、国家分布。
+ * 返回：各渠道的 jump/view/copy 次数、按分组汇总、按天趋势、国家分布、最近一次点击。
  */
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
@@ -22,7 +22,7 @@ export async function onRequest(context) {
   const days = Math.min(Math.max(parseInt(url.searchParams.get('days') || '30', 10) || 30, 1), 180);
   const since = new Date(Date.now() - days * 86400000).toISOString();
 
-  const [chan, daily, ctry] = await Promise.all([
+  const [chan, daily, ctry, grp, last] = await Promise.all([
     db
       .prepare(
         `SELECT c.slug, s.name, s.grp,
@@ -61,6 +61,30 @@ export async function onRequest(context) {
       )
       .bind(since)
       .all(),
+    // 按分组汇总：一眼看出「人工」和「机器人」各自吃掉多少
+    db
+      .prepare(
+        `SELECT s.grp AS grp,
+                SUM(CASE WHEN c.kind='jump' THEN 1 ELSE 0 END) AS jump,
+                SUM(CASE WHEN c.kind='view' THEN 1 ELSE 0 END) AS view,
+                SUM(CASE WHEN c.kind='copy' THEN 1 ELSE 0 END) AS copy,
+                COUNT(*) AS total
+           FROM clicks c
+           JOIN services s ON s.slug = c.slug AND s.is_public = 1
+          WHERE c.ts >= ?
+          GROUP BY s.grp ORDER BY total DESC`
+      )
+      .bind(since)
+      .all(),
+    db
+      .prepare(
+        `SELECT MAX(c.ts) AS ts
+           FROM clicks c
+           JOIN services s ON s.slug = c.slug AND s.is_public = 1
+          WHERE c.ts >= ?`
+      )
+      .bind(since)
+      .first(),
   ]);
 
   const channels = (chan.results || []).map((r) => ({
@@ -86,5 +110,13 @@ export async function onRequest(context) {
       copy: r.copy || 0,
     })),
     countries: (ctry.results || []).map((r) => ({ country: r.country, n: r.n })),
+    byGroup: (grp.results || []).map((r) => ({
+      group: r.grp,
+      jump: r.jump || 0,
+      view: r.view || 0,
+      copy: r.copy || 0,
+      total: r.total || 0,
+    })),
+    last: (last && last.ts) || null,
   });
 }

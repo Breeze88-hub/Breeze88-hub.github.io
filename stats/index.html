@@ -67,6 +67,26 @@
   .bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--pv),var(--brand-2));border-radius:3px}
   .empty{padding:16px 0;color:var(--muted);font-size:13px}
 
+  /* 联系入口点击：小号数字卡 + 分组标签 + 每日条 */
+  .ck-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+  .ck-cards .c{background:var(--panel-2);border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+  .ck-cards .c .k{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .ck-cards .c .v{margin-top:4px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+  .ck-cards .c .v small{font-size:11.5px;font-weight:500;color:var(--muted);margin-left:3px}
+  .ck-tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;
+    border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
+  .ck-day{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:12px;color:var(--muted)}
+  .ck-day .d{flex:0 0 42px;font-variant-numeric:tabular-nums}
+  .ck-day .b{flex:1;height:6px;border-radius:3px;background:var(--panel-2);overflow:hidden}
+  .ck-day .b i{display:block;height:100%;border-radius:3px;
+    background:linear-gradient(90deg,var(--pv),var(--brand-2))}
+  .ck-day .n{flex:0 0 34px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+  .ck-sub{margin:14px 0 8px;font-size:12px;font-weight:600;letter-spacing:.04em;
+    text-transform:uppercase;color:var(--muted)}
+  @media screen and (max-width:640px){
+    .ck-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+
   .foot{margin-top:8px;color:var(--muted);font-size:12px;line-height:1.7}
   .foot code{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
 
@@ -109,11 +129,17 @@
     </div>
 
     <div class="panel" style="margin-top:18px">
-      <h2>联系入口点击 <small>最近 30 天 · 来自 /go 中转与复制按钮</small></h2>
+      <h2>联系入口点击 <small id="ck-range">最近 30 天 · 来自 /go 中转与复制按钮</small></h2>
+      <div class="ck-cards" id="ck-cards"></div>
+      <div class="grid2">
+        <div><h3 class="ck-sub">按分组</h3><div id="ck-groups"></div></div>
+        <div><h3 class="ck-sub">按天</h3><div id="ck-daily"></div></div>
+      </div>
+      <h3 class="ck-sub">按入口</h3>
       <div id="t-clicks"><div class="empty">正在读取…</div></div>
       <p class="foot" style="margin:12px 0 0;padding:0;border:0">
-        「跳转」= 点了直接 302 走；「扫码页」= 停在落地页看二维码；「复制」= 复制了号码/ID。
-        不记录 IP 和完整 UA，只记设备家族与来源站点。
+        「跳转」= 点开直接 302 走（QQ 群、TG 这类）；「落地页」= 停在唤起页/复制页（QQ、QQ 机器人）；
+        「复制」= 点了复制账号。不记录 IP 和完整 UA，只记设备家族与来源站点。
       </p>
     </div>
 
@@ -231,28 +257,77 @@
   }
 
   // ---- 联系入口点击（来自 D1 clicks 表，和 RUM 流量是两套数据）----
+  var GROUP_NAME = { contact: '联系我', robot: '机器人', business: '业务', server: '服务器', api: '接口', other: '其它' };
+
   function renderClicks(d) {
-    var box = document.getElementById('t-clicks');
     var ch = (d && d.channels) || [];
+    var t = d.total || {};
+
+    // 顶部四个数字
+    document.getElementById('ck-cards').innerHTML = [
+      ['合计点击', n(t.all), '次'],
+      ['跳转', n(t.jump), '次'],
+      ['落地页', n(t.view), '次'],
+      ['复制账号', n(t.copy), '次'],
+    ].map(function (x) {
+      return '<div class="c"><div class="k">' + x[0] + '</div><div class="v">' + x[1]
+        + '<small>' + x[2] + '</small></div></div>';
+    }).join('');
+
+    // 最近一次点击
+    var rng = document.getElementById('ck-range');
+    if (rng) {
+      rng.textContent = '最近 ' + (d.days || 30) + ' 天 · 来自 /go 中转与复制按钮'
+        + (d.last ? ' · 最近一次 ' + new Date(d.last).toLocaleString('zh-CN', { hour12: false }) : '');
+    }
+
     if (!ch.length) {
-      box.innerHTML = '<div class="empty">最近 30 天还没有联系入口的点击记录</div>';
+      ['ck-groups', 'ck-daily'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.innerHTML = '<div class="empty">暂无数据</div>';
+      });
+      document.getElementById('t-clicks').innerHTML =
+        '<div class="empty">最近 ' + (d.days || 30) + ' 天还没有联系入口的点击记录</div>';
       return;
     }
-    var t = d.total || {};
-    var h = ['<table><thead><tr><th>入口</th><th class="n">跳转</th><th class="n">扫码页</th>'
+
+    // 按分组
+    var groups = (d.byGroup || []).slice().sort(function (a, b) { return b.total - a.total; });
+    document.getElementById('ck-groups').innerHTML = groups.map(function (g) {
+      var pct = t.all ? Math.round(g.total / t.all * 100) : 0;
+      return '<div class="ck-day"><span class="d">' + esc(GROUP_NAME[g.group] || g.group) + '</span>'
+        + '<span class="b"><i style="width:' + Math.max(2, pct) + '%"></i></span>'
+        + '<span class="n">' + n(g.total) + '</span></div>';
+    }).join('');
+
+    // 按天（只显示有点击的日子，最多 14 条，新的在前）
+    var daily = (d.daily || []).filter(function (r) { return (r.jump + r.view + r.copy) > 0; });
+    var maxDay = daily.reduce(function (m, r) { return Math.max(m, r.jump + r.view + r.copy); }, 0) || 1;
+    document.getElementById('ck-daily').innerHTML = daily.length
+      ? daily.slice(-14).reverse().map(function (r) {
+          var total = r.jump + r.view + r.copy;
+          return '<div class="ck-day"><span class="d">' + esc(String(r.date).slice(5)) + '</span>'
+            + '<span class="b"><i style="width:' + Math.max(3, Math.round(total / maxDay * 100)) + '%"></i></span>'
+            + '<span class="n">' + n(total) + '</span></div>';
+        }).join('')
+      : '<div class="empty">暂无数据</div>';
+
+    // 按入口
+    var max = ch.reduce(function (m, c) { return Math.max(m, c.total); }, 0) || 1;
+    var h = ['<table><thead><tr><th>入口</th><th class="n">跳转</th><th class="n">落地页</th>'
       + '<th class="n">复制</th><th class="n">合计</th></tr></thead><tbody>'];
     ch.forEach(function (c) {
-      h.push('<tr><td>' + esc(c.name) + ' <span style="color:var(--muted);font-size:11.5px">'
-        + esc(c.slug) + ' · ' + esc(c.group) + '</span></td>'
+      h.push('<tr><td>' + esc(c.name)
+        + '<span class="ck-tag">' + esc(GROUP_NAME[c.group] || c.group) + '</span>'
+        + '<span style="color:var(--muted);font-size:11.5px;margin-left:6px">' + esc(c.slug) + '</span>'
+        + '<div class="bar"><i style="width:' + Math.max(3, Math.round(c.total / max * 100)) + '%"></i></div></td>'
         + '<td class="n">' + n(c.jump) + '</td>'
         + '<td class="n">' + n(c.view) + '</td>'
         + '<td class="n">' + n(c.copy) + '</td>'
         + '<td class="n"><b>' + n(c.total) + '</b></td></tr>');
     });
-    h.push('<tr><td><b>合计</b></td><td class="n"><b>' + n(t.jump) + '</b></td><td class="n"><b>' + n(t.view)
-      + '</b></td><td class="n"><b>' + n(t.copy) + '</b></td><td class="n"><b>' + n(t.all) + '</b></td></tr>');
     h.push('</tbody></table>');
-    box.innerHTML = h.join('');
+    document.getElementById('t-clicks').innerHTML = h.join('');
   }
 
   fetch('/api/clicks?days=30', { cache: 'no-store' })

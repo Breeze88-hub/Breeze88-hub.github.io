@@ -206,7 +206,14 @@ note     -- 卡片上那一行小字：「通常 10 分钟内回复」「自动�
 clicks(id, slug, ts, kind, ua, ref, country)   -- kind: jump|view|copy；ua 只存家族，不存原始 UA
 ```
 
-`/stats/` 底部「联系入口点击」读 `/api/clicks`，人工和机器人分开统计 —— 这个数据能直接回答「机器人到底有没有把咨询分流掉」。
+`/stats/` 底部的「联系入口点击」读 `/api/clicks?days=30`，分四块：
+
+1. **四个数字**：合计 / 跳转 / 落地页 / 复制账号
+2. **按分组**：`联系我` 与 `机器人` 各自的占比条 —— 直接回答「机器人有没有把咨询分流掉」
+3. **按天**：最近 14 个有点击的日期，条形长度=当天次数
+4. **按入口**：名称 + 分组标签 + slug + 三列明细 + 占比条；标题行带「最近一次点击」时间
+
+口径：「跳转」= 点开直接 302 走（Q 群、TG）；「落地页」= 停在唤起页/复制页（QQ、QQ 机器人）；「复制」= 点了复制账号。
 
 ---
 
@@ -264,14 +271,24 @@ Cloudflare Pages 项目 xcoco-blog  → 自动构建 → xcoco.cc
 
 | 对象 | 策略 | 原因 |
 |---|---|---|
-| HTML | **不缓存**（`cf-cache-status: DYNAMIC`） | 站小，缓存省不下多少，且制造「改了不生效」 |
-| 静态资源 `.css/.js/字体/图片` | 边缘 4 小时（Cache Rule `static-assets`） | 省带宽；**引用必须带内容指纹**，已由 `stamp-assets.py` 自动加 `?v=` |
+| HTML | **边缘 60 秒**（Cache Rule `html-edge-60s`），浏览器 `max-age=0, must-revalidate` | 重复访问直接命中边缘；浏览器端不缓存，部署后最多 1 分钟生效 |
+| 静态资源 `.css/.js/字体/图片` | 边缘 30 天（Cache Rule `static-assets`，浏览器 4 小时） | 省带宽；**引用必须带内容指纹**，已由 `stamp-assets.py` 自动加 `?v=` |
 | `data/services.json` | 同静态资源 | 小、几乎不变；过期也只是兜底数据旧 |
 | `/api/*` `/rich100x/api/*` | `no-store` | 数据要实时 |
 | `aut.xcoco.cc` | 例外不缓存 | autMan 会话接口不能用 CDN 缓存 |
 
-当前 zone 上只剩 3 条 Cache Rules：`aut bypass`、`api-bypass`、`static-assets`。
+当前 zone 上有 4 条 Cache Rules（顺序即优先级）：
+
+| 规则 | 表达式要点 | 行为 |
+|---|---|---|
+| `aut bypass` | `http.host eq "aut.xcoco.cc"` | 不缓存（autMan 会话接口） |
+| `api-bypass` | `/api/`、`/rich100x/api/` 前缀 | 不缓存 |
+| `static-assets` | 按扩展名（css/js/字体/图片…） | 边缘 30 天 |
+| `html-edge-60s` | 主机 ∈ {xcoco.cc, www, pages.dev} 且路径以 `/` 或 `.html` 结尾，排除 `/api/` `/go/` `/rich100x/` `/data/` | 边缘 60 秒 |
+
 ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e270906b`。
+
+**注意**：表达式里**不能用 `matches`（正则）**——需要 Business 套餐，免费版会报 `not entitled: the use of operator Matches is not allowed`。用 `ends_with` / `starts_with` / `http.host in {…}` 表达同样语义。
 
 ---
 
@@ -309,6 +326,8 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | 19 | 内联脚本把后台页也改了 | `inline.py` 用 `f == "index.html"` 判断首页，`public/rich100x/index.html` 同名也被命中 | 改成比绝对路径 `== PUB/index.html` |
 | 20 | 首屏状态点全是灰的 | 内联的健康数据在 `render()` 之前就 `paintHealth()`，那时 `cards` 还是空数组 | 先 `render()` 再 `paintHealth()`；并先置 `healthAsked` 避免重复请求 |
 | 21 | 内联/版本串步骤漏改一部分页面 | `hexo generate` 是增量的，`public/` 里上一轮加了 `?v=` 的 HTML 不会被重写 | `build.sh` 先 `hexo clean`；正则也容忍 `?v=` |
+| 22 | 首页状态小蓝点一会儿有一会儿没 | 两个原因叠加：①构建期快照用 `sort_keys` 写、接口按 SELECT 顺序返回，JSON 字符串必然不同 → 每次刷新都判成「数据变了」而重建 DOM；②重建后点变回无色的 `.dot`，要等 1 秒后接口回来才重新上色 | 签名改成「按 id 排序 + 显式字段」比较；`render()` 末尾用上一次的 `lastHealth` 立即回填；`.dot` 默认给灰底，过渡期不会看起来消失 |
+| 23 | 加 Cache Rule 报 `not entitled: Matches` | `matches`（正则）是 Business 套餐功能 | 用 `ends_with` / `starts_with` / `http.host in {…}` 写等价表达式 |
 
 ---
 

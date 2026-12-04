@@ -84,10 +84,12 @@
   .meta .desc{color:var(--muted);font-size:12.5px;margin-top:5px}
 
   /* 状态点 */
-  .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 3px rgba(255,255,255,.04)}
-  .dot.ok{background:var(--ok);box-shadow:0 0 8px rgba(53,208,127,.6)}
-  .dot.warn{background:var(--warn);box-shadow:0 0 8px rgba(246,196,69,.5)}
-  .dot.bad{background:var(--bad);box-shadow:0 0 8px rgba(242,84,91,.55)}
+  /* 默认灰底：卡片重渲染后到重新上色之间，点不会变成透明（那样看起来像闪烁/消失） */
+  .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background:var(--muted);opacity:.45;
+    box-shadow:0 0 0 3px rgba(255,255,255,.04);transition:background .2s,opacity .2s}
+  .dot.ok{background:var(--ok);opacity:1;box-shadow:0 0 8px rgba(53,208,127,.6)}
+  .dot.warn{background:var(--warn);opacity:1;box-shadow:0 0 8px rgba(246,196,69,.5)}
+  .dot.bad{background:var(--bad);opacity:1;box-shadow:0 0 8px rgba(242,84,91,.55)}
 
   .empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
 
@@ -180,7 +182,7 @@
 <div class="toast" id="toast"></div>
 
 <script type="application/json" id="boot-services">{"count":8,"groups":[{"icon":"","id":"business","name":"业务","order":10},{"icon":"","id":"contact","name":"联系我","order":40},{"icon":"","id":"robot","name":"机器人","order":50}],"services":[{"color":"i-bot","desc":"自动应答，先加好友再发「帮助」","group":"robot","icon":"机","id":"bot-qq","name":"QQ 机器人","note":"先扫码加好友，再发「帮助」","order":10,"probe":"","slug":"bot-qq","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=983509846&card_type=person"},{"color":"i-shop","desc":"卡密 / 授权 / 充值，付款即交付","group":"business","icon":"商","id":"km","name":"卡密商城","note":"","order":10,"probe":"https://km.xcoco.cc/","slug":"","url":"https://km.xcoco.cc/"},{"color":"i-ai","desc":"7×24 自动应答，复杂问题直接找我","group":"robot","icon":"T","id":"bot-tg","name":"TG 机器人","note":"7×24 自动应答，复杂问题直接找我","order":20,"probe":"","slug":"bot-tg","url":"https://t.me/King8866_bot?start=kf"},{"color":"i-stats","desc":"PV / 会话 / 来源，按日累积","group":"business","icon":"看","id":"stats","name":"流量看板","note":"","order":30,"probe":"","slug":"","url":"/stats/"},{"color":"i-web","desc":"卖什么、怎么发货、售后怎么走","group":"business","icon":"说","id":"shop","name":"商城说明","note":"","order":40,"probe":"","slug":"","url":"/shop/"},{"color":"i-auth","desc":"这个站写什么、怎么联系","group":"business","icon":"关","id":"about","name":"关于","note":"","order":50,"probe":"","slug":"","url":"/about/"},{"color":"i-auth","desc":"一起聊，群里问得快","group":"contact","icon":"群","id":"qq-group","name":"Q 群","note":"点开进群 · 群号 1138793319","order":90,"probe":"","slug":"qq-group","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=1138793319&card_type=group"},{"color":"i-shop","desc":"通常 10 分钟内回复","group":"contact","icon":"Q","id":"kf","name":"QQ","note":"通常 10 分钟内回复","order":100,"probe":"","slug":"kf","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=2531166077&card_type=person"}]}</script>
-<script type="application/json" id="boot-health">{"checked":"2026-12-04T11:40:21.168Z","hosts":{"km":{"code":200,"ms":67}},"cached":true,"age":22955}</script>
+<script type="application/json" id="boot-health">{"checked":"2026-12-04T11:56:15.942Z","hosts":{"km":{"code":200,"ms":72}},"cached":true,"age":35653}</script>
 <script>
 (function () {
   var root = document.getElementById('app');
@@ -250,10 +252,24 @@
   }
 
   var lastPayload = '';
+  // 内容签名：只看字段值、且按 id 排序，避免「键顺序不同」被误判成数据变了。
+  // （构建期快照是 sort_keys 写的，接口是 SELECT 顺序，两者 JSON 字符串必然不同，
+  //   之前就是这样每次刷新都重渲染一遍，状态点跟着闪。）
+  function signature(list, defs) {
+    try {
+      var a = (list || []).map(function (s) {
+        return [s.id, s.name, s.url, s.probe || '', s.desc || '', s.icon || '',
+                s.color || '', s.group || '', s.order || 0, s.slug || '', s.note || ''];
+      }).sort(function (x, y) { return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0; });
+      var b = (defs || []).map(function (g) { return [g.id, g.name, g.order || 0]; })
+        .sort(function (x, y) { return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0; });
+      return JSON.stringify([a, b]);
+    } catch (e) { return ''; }
+  }
+
   function render(list, groupDefs) {
     // 接口返回的数据和内联快照一样时，不要重建 DOM：innerHTML 重写会让卡片闪一下
-    var sig = '';
-    try { sig = JSON.stringify([list, groupDefs]); } catch (e) {}
+    var sig = signature(list, groupDefs);
     if (rendered && sig && sig === lastPayload) return;
     lastPayload = sig;
 
@@ -280,6 +296,8 @@
     cards = [].slice.call(document.querySelectorAll('.card'));
     rendered = true;
     applyFilter();
+    // 新 DOM 上的点还是默认灰的，立刻用上一次的探测结果回填，避免「闪一下变灰」
+    if (lastHealth) paintHealth(lastHealth);
     if (!healthAsked) { healthAsked = true; loadHealth(); }
   }
 
@@ -313,7 +331,9 @@
       return d.data;
     } catch (e) { return null; }
   }
+  var lastHealth = null;
   function paintHealth(d) {
+    if (d && d.hosts) lastHealth = d;
     var map = (d && d.hosts) || {};
     cards.forEach(function (el) {
       var v = map[el.getAttribute('data-host')];
