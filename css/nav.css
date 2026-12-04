@@ -139,3 +139,16 @@
   opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:50;
 }
 .toast.on { opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* ---- 联系卡片上的二维码缩略图 ----
+   桌面用户应该一眼就能扫，不用点进 /go 落地页；手机端隐藏（自己扫自己的码没意义，
+   而且会挤掉卡片宽度）。二维码本身在 <a> 里，点图片等于点卡片，不额外加交互。 */
+.card-qr{
+  width:62px;height:62px;flex:0 0 auto;margin-left:auto;align-self:center;
+  border-radius:8px;background:#fff;padding:3px;object-fit:contain;
+  border:1px solid var(--line);
+}
+.card:hover .card-qr{ border-color:rgba(91,124,255,.55) }
+@media screen and (max-width:640px){
+  .card-qr{ display:none }
+}

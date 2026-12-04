@@ -7,7 +7,7 @@
 <meta name="description" content="xcoco —— 卡密商城、聚合支付与自建服务的一屏入口。">
 <meta name="theme-color" content="#5b7cff">
 <link rel="icon" href="/img/favicon-32.png?v=0bd23623">
-<link rel="stylesheet" href="/css/nav.css?v=a013ac61">
+<link rel="stylesheet" href="/css/nav.css?v=e44c5342">
 </head>
 <body>
 <div class="wrap">
@@ -87,7 +87,10 @@
         '<div class="ico ' + esc(s.color || 'i-web') + '">' + esc(s.icon || '·') + '</div>' +
         '<div class="meta"><div class="name">' + esc(s.name) + '</div>' +
         (s.note || s.desc ? '<div class="desc">' + esc(s.note || s.desc) + '</div>' : '') +
-        '</div></a>';
+        '</div>' +
+        // 有二维码就顺带放一张缩略图：桌面用户不用点进落地页就能扫
+        (s.qr ? '<img class="card-qr" src="' + esc(s.qr) + '" alt="' + esc(s.name) + ' 二维码" loading="lazy">' : '') +
+        '</a>';
     }
 
     var host = copy ? copyValue(u) : (isExternal(u) ? u.replace(/^https?:\/\//, '').replace(/\/$/, '') : u);
