@@ -260,7 +260,7 @@
   }
 
   function load() {
-    api('GET', '/admin-api/services')
+    api('GET', '/rich100x/api/services')
       .then(function (d) { list = d.services || []; render(); loadHealth(); })
       .catch(function (e) {
         $('list').innerHTML = '<div class="empty">' + esc(e.message) +
@@ -305,8 +305,8 @@
     };
     if (!body.name || !body.url) { toast('名称和地址必填'); return; }
     $('saveBtn').disabled = true;
-    var req = id ? api('PUT', '/admin-api/services?id=' + encodeURIComponent(id), body)
-                 : api('POST', '/admin-api/services', body);
+    var req = id ? api('PUT', '/rich100x/api/services?id=' + encodeURIComponent(id), body)
+                 : api('POST', '/rich100x/api/services', body);
     req.then(function () { closeForm(); toast('已保存'); load(); })
       .catch(function (err) { toast(err.message); })
       .finally(function () { $('saveBtn').disabled = false; });
@@ -324,7 +324,7 @@
       var s = list.filter(function (x) { return x.id === did; })[0];
       if (!s) return;
       if (!confirm('删除「' + s.name + '」？\n这条记录会从清单里移除（不影响服务本身）。')) return;
-      api('DELETE', '/admin-api/services?id=' + encodeURIComponent(did))
+      api('DELETE', '/rich100x/api/services?id=' + encodeURIComponent(did))
         .then(function () { toast('已删除'); load(); })
         .catch(function (err) { toast(err.message); });
     }
@@ -339,7 +339,7 @@
     var next = cb.checked;
     var lbl = cb.parentElement.querySelector('.lbl');
     if (lbl) lbl.textContent = next ? '对外' : '自用';
-    api('PUT', '/admin-api/services?id=' + encodeURIComponent(id), { public: next })
+    api('PUT', '/rich100x/api/services?id=' + encodeURIComponent(id), { public: next })
       .then(function () { toast(next ? '已设为对外展示' : '已改为仅自用'); load(); })
       .catch(function (err) { cb.checked = !next; toast(err.message); });
   });
