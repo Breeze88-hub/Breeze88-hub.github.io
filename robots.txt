@@ -5,5 +5,7 @@ Allow: /
 Disallow: /rich100x/
 Disallow: /stats/
 Disallow: /404.html
+# 联系入口中转页：里面有号码/二维码，不该被索引
+Disallow: /go/
 
 Sitemap: https://xcoco.cc/sitemap.xml
