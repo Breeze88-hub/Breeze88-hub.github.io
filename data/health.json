@@ -1,1 +1,1 @@
-{"checked":"2026-12-04T11:37:26.929Z","hosts":{"km":{"code":200,"ms":17},"zf":{"code":200,"ms":22},"1p":{"code":200,"ms":21},"pm":{"code":401,"ms":20},"km-admin":{"code":200,"ms":17},"zf-admin":{"code":200,"ms":22},"aut":{"code":302,"ms":22},"ai":{"code":526,"ms":44},"a2a":{"code":302,"ms":33},"api":{"code":526,"ms":73},"svc-syogin":{"code":200,"ms":738},"svc-y6efdk":{"code":525,"ms":4620}}}
+{"checked":"2026-12-04T11:40:21.168Z","hosts":{"km":{"code":200,"ms":67}},"cached":true,"age":22955}
