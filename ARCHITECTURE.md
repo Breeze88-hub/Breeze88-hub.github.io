@@ -168,7 +168,7 @@ note   -- 卡片上那一行小字：「通常 10 分钟内回复」「先扫码
 | slug | 名称 | 分组 | 行为 | 目标 |
 |---|---|---|---|---|
 | `kf` | QQ | 联系我 | 唤起页 | `mqqapi://card/show_pslcard`（打开名片，点「加好友」） |
-| `qq-group` | Q 群 | 联系我 | **未开放**（`is_public=0`，群还没建） | — |
+| `qq-group` | Q 群 | 联系我 | 302 跳转 | `https://qm.qq.com/q/3PMJrbxi1W`（官方群短链，群号 1138793319）+ 群码兜底 |
 | `bot-qq` | QQ 机器人 | 机器人 | 唤起页 | `mqqapi://card/show_pslcard`（机器人就是普通 QQ 号）+ 二维码 |
 | `bot-tg` | TG 机器人 | 机器人 | 302 跳转 | `https://t.me/King8866_bot?start=kf` |
 
@@ -300,7 +300,7 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | 4 | ~~CF Pages 面板里仓库显示旧名~~ **已修（2026-12-04）**：断开 Git 连接后重连 `xcoco-hub/xcoco-hub.github.io` | — |
 | 5 | KV namespace `xcoco-services` 仍绑定但代码不用 | 可删，留着当回退 |
 | 6 | `themes/anzhiyu`（3.4MB）留在仓库作备份 | 可删 |
-| 9 | Q 群还没建，`qq-group` 记录是 `is_public=0` 占位 | 建好后补 `url`（`qm.qq.com/q/…` 短码，可选）和 `qr`，把 `is_public` 改 1 |
+| 9 | ~~Q 群未开放~~ **已启用（2026-12-04）**：群号 `1138793319`，`url` 用群码解码出的官方短链 `qm.qq.com/q/3PMJrbxi1W`。短链有生命周期，失效时改 `url` 或清空走扫码页即可，`value`/`qr` 都留着兜底 |
 | 10 | ~~二维码图还没放~~ **已补（2026-12-04）**：`tools/gen-qr.py` 生成了指向落地页的占位码（kf / bot-qq / bot-tg），已用 zxing 解码校验。想换成手机 QQ 导出的官方名片码，直接覆盖同名 PNG 即可（生成器默认不覆盖） |
 | 11 | 预留渠道未建记录：TG 客服、微信、邮箱、微信机器人 | 后台加记录即可，schema 已支持（见 §4.3） |
 | 7 | `svc-y6efdk`（`proxmox.rich100x.dpdns.org`）探测偶尔 5 秒超时 | dpdns.org 解析/家宽回源慢，可把该条 `probe` 留空或放宽超时 |
