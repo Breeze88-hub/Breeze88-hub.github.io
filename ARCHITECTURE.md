@@ -1,6 +1,6 @@
 # xcoco 站点架构
 
-> 最后更新：2026-12-04（CF Pages 已重新连接新仓库名） · 面向「下次接手的 AI / 人」：读完这一篇就能直接动手，不需要翻聊天记录。
+> 最后更新：2026-12-04（第二轮改进：后台分组串组修复 / 首页秒开 / 构建链收敛） · 面向「下次接手的 AI / 人」：读完这一篇就能直接动手，不需要翻聊天记录。
 
 ---
 
@@ -13,9 +13,10 @@
 | 产物仓 | `xcoco-hub/xcoco-hub.github.io`（main） |
 | 预览域 | `https://breeze88-blog.pages.dev`（subdomain 由创建时固定，改名/重连都不会变） |
 | 数据 | Cloudflare **D1** 库 `xcoco-services`（services 16 条 / groups 5 条） |
-| 页面 | 6 个纯静态 HTML，Hexo 只当构建器（空主题 `themes/none`） |
+| 页面 | 5 个纯静态 HTML + 手写 sitemap，Hexo 只当构建器（空主题 `themes/none`） |
 | 后台 | `/rich100x/`，Cloudflare Access 保护（GitHub 登录） |
-| 部署 | `npx hexo generate && bash tools/deploy.sh --msg "说明"` |
+| 构建 | `bash tools/build.sh`（快照 → 生成 → 版本串 → 死链） |
+| 部署 | `bash tools/deploy.sh --msg "说明"`（默认会先构建） |
 | 凭据 | `/vol1/@appshare/Harness/.secrets/`（github-token / cloudflare-api-token / cloudflare-account-id / cloudflare-site-tag） |
 
 ---
@@ -31,16 +32,20 @@
                     ┌───────────────────┐  ┌─────────────────────────┐
                     │ Cloudflare Pages  │  │ 甲骨文 ARM 170.9.27.60   │
                     │ 项目 xcoco-blog    │  │ openresty + 1Panel       │
-                    │  ├ 6 个静态页       │  │  km  独角数卡（卡密商城） │
+                    │  ├ 5 个静态页       │  │  km  独角数卡（卡密商城） │
                     │  ├ 4 个 Functions  │  │  zf  彩虹易支付          │
                     │  └ 绑定 D1         │  │  1p  1Panel 面板         │
                     └─────────┬─────────┘  │  aut autMan 机器人       │
                               │            │  ai / a2a / pm / api     │
                               ▼            └─────────────────────────┘
                     ┌───────────────────┐
-                    │ D1 xcoco-services │
+                    │ D1 xcoco-services │◀── /rich100x/ 后台读写
                     └─────────▲─────────┘
-                              │
+                              │ 构建期导出静态快照
+                    ┌─────────┴─────────┐
+                    │ data/services.json │──▶ 首页秒开（边缘缓存 30 天）
+                    └───────────────────┘
+
                     GitHub Actions（每日 01:17 UTC 抓 CF RUM → data/traffic.json）
 ```
 
@@ -50,17 +55,20 @@
 
 | 路径 | 源文件 | 说明 |
 |---|---|---|
-| `/` | `source/index.html` | 服务台，卡片由 `/api/services` 动态渲染 |
+| `/` | `source/index.html` | 服务台。先用 `data/services.json` 秒出卡片，再用 `/api/services` 静默校正 |
 | `/about/` | `source/about/index.html` | 关于 |
 | `/shop/` | `source/shop/index.html` | 商城说明 |
 | `/stats/` | `source/stats/index.html` | 流量看板（`noindex`，读 `data/traffic.json`） |
-| `/rich100x/` | `source/rich100x/index.html` | 管理台（Access 保护） |
+| `/rich100x/` | `source/rich100x/index.html` | 管理台（Access 保护，`noindex`） |
 | `/404.html` | `source/404.html` | 自定义 404 |
+| `/sitemap.xml` | `source/sitemap.xml` | **手写**，只列 `/` `/shop/` `/about/` |
+| `/data/services.json` | 构建期生成 | 服务清单快照，别手改 |
+| `/data/traffic.json` | Actions 独占 | 流量数据，别手改（`deploy.sh` 会跳过它） |
 
-- 共用样式：`source/css/nav.css`（约 6.6 KB，亮/暗色自适应）
-- `_config.yml` 的 `skip_render` 必须包含：`index.html`、`404.html`、`rich100x/**`、`stats/**`、`about/**`、`shop/**`
+- 共用样式：`source/css/nav.css`（约 7.5 KB，亮/暗色自适应，含 `.btn` / `.toast` 通用件）
+- `_config.yml` 的 `skip_render` 必须包含：`index.html`、`404.html`、`sitemap.xml`、`rich100x/**`、`stats/**`、`about/**`、`shop/**`
 - `theme: none`（`themes/none` 是空主题，只为满足 Hexo 的结构要求）
-- 构建产物：**约 164 KB / 16 个文件 / 6 ms**。任何体积暴涨都说明有主题资源被误复制进来
+- 构建产物：**约 168 KB / 16 个文件 / 几毫秒**。任何体积暴涨都说明有主题资源被误复制进来
 
 ---
 
@@ -78,8 +86,19 @@ groups(id, name, ord, icon, updated_at)
 - `services.grp` 引用 `groups.id`；`is_public=1` 才会出现在前台
 - `probe` 非空才会参与状态探测
 - 删分组时组内服务转到 `other`；`other` 组禁止删除
+- 当前分组：`business 业务 / server 服务器 / bot 接口 / contact 联系 / other 其它`
+- **分组白名单只能来自 `groups` 表**（`validGroups()`），写死在代码里会把新分组静默改掉，见 §9 坑 10
 
 **为什么是 D1 不是 KV**：KV 写入→全球生效实测要 **近 4 分钟**；D1 读主库强一致，**实测 3 秒**。KV 绑定（`SERVICES`）还留着当回退，代码已不用。
+
+本地直连 D1 查数据（不用打开后台）：
+
+```bash
+cd /vol1/@appshare/Harness/.secrets
+curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$(cat cloudflare-account-id)/d1/database/72ed5906-d3eb-402a-9c38-65ff9899343d/query" \
+  -H "Authorization: Bearer $(cat cloudflare-api-token)" -H 'content-type: application/json' \
+  --data '{"sql":"SELECT id,name,grp,is_public,ord FROM services ORDER BY ord"}'
+```
 
 ---
 
@@ -94,7 +113,24 @@ groups(id, name, ord, icon, updated_at)
 
 **接口必须放在 `/rich100x/api/*` 下**：Cloudflare Access 的会话按 application 隔离，若单独保护 `/admin-api`，用户登录管理台后还会被要求二次授权，浏览器跟随跨域重定向会被 CORS 拦，页面表现为「一直读取中」。
 
-前端请求全部带 `?t=Date.now()` 且 `cache: no-store`。
+前端请求全部带 `?t=Date.now()` 且 `cache: no-store`（后台尤其需要，D1 强一致但边缘仍可能缓存 GET）。
+
+### 4.1 首页为什么还要一份静态快照
+
+`/api/services` 每次要过一次 Worker 冷启动 + D1 往返，实测 0.3–1 秒，网络差的时候更久，期间首页只有「正在读取服务列表…」。所以构建期用 `tools/snapshot-services.py` 把同一份 JSON 落到 `data/services.json`（约 1.4 KB，边缘缓存 30 天）：
+
+1. 页面加载 → 并行拉 `data/services.json`（快）与 `api/services`（准）
+2. 快照先到 → 立刻画出卡片
+3. 接口后到 → 用接口数据覆盖（`live=true` 之后快照不再覆盖）
+
+**数据仍然以 D1 为准**：后台改完，用户刷新一次页面就会被接口结果刷新；快照只影响「还没拿到接口数据的那几百毫秒」，以及接口整体挂掉时的兜底。因此快照过期不是事故，只是兜底内容旧。
+
+### 4.2 状态探测
+
+- 目标来自 D1（`probe` 非空），新增服务自动纳入；同一 URL 只探一次
+- 5 秒超时，`redirect: manual`（302 也算活着），必须带 `Accept`（彩虹易支付对空 Accept 直接 404）
+- 探测 URL 每次带**随机** `xcoco_health=<rand>`，避免落到 CF 缓存；`cf.cacheTtl` 不要再写 0（最小合法值 60，见坑 3）
+- 首页把探测结果在 `sessionStorage` 里复用 60 秒：刷新页面不会重新打 12 个请求
 
 ---
 
@@ -119,10 +155,15 @@ groups(id, name, ord, icon, updated_at)
 
 ```
 本地 /vol1/1000/Harness/blog-src
-   │ npx hexo generate（产出 public/，164KB）
+   │ bash tools/build.sh
+   │   1. tools/snapshot-services.py   D1 → source/data/services.json
+   │   2. npx hexo generate            → public/（168KB / 16 文件）
+   │   3. tools/stamp-assets.py        /css/nav.css → /css/nav.css?v=<内容哈希>
+   │   4. tools/deadlink.py            死链必须为 0，否则构建失败
    ▼
-bash tools/deploy.sh [--dry-run] [--msg "..."]
-   │ clone 产物仓 → rsync public/ → 同步 functions/ .github/ tools/ → commit → push（ssh）
+bash tools/deploy.sh [--dry-run] [--no-build] [--msg "..."]
+   │ clone 产物仓 → rsync public/ → 同步 functions/ .github/ tools/ ARCHITECTURE.md
+   │ → commit → push（ssh）
    ▼
 GitHub  xcoco-hub/xcoco-hub.github.io  (main)
    │ webhook
@@ -132,10 +173,12 @@ Cloudflare Pages 项目 xcoco-blog  → 自动构建 → xcoco.cc
 
 `deploy.sh` 的关键行为：
 
+- 默认先跑 `tools/build.sh`；`--no-build` 才直接推现有 `public/`
 - `rsync --delete` 会把产物仓里多余的文件删掉，所以 **`public/` 是唯一事实来源**
 - 排除项：`data/traffic.json`（由 Actions 独占）、`.github/`（workflow 本体）
 - 用 `--chmod=D755,F755` 对齐产物仓历史权限（NAS 新建文件默认 700）
-- 额外同步：`functions/`（必须在仓库根才生效）、`.github/`、`tools/fetch-cf-analytics.py`、`ARCHITECTURE.md`
+- 额外同步：`functions/`（必须在仓库根才生效）、`.github/`、`tools/fetch-cf-analytics.py`、`tools/fetch-traffic.py`、`ARCHITECTURE.md`
+- 推完轮询 `https://xcoco.cc/`（最多 3 分钟），再逐条打印真实路径的状态码；**不要再去查 `breeze88-hub.github.io` 或 `/categories/` `/tags/` `/atom.xml`**，博客下线后那些路径不存在，只会误报部署失败
 
 另一条独立链路：**流量数据**由 GitHub Actions `traffic-snapshot` 每日 UTC 01:17 抓 Cloudflare RUM（`rumPageloadEventsAdaptiveGroups`），用 GitHub Contents API 提交 `data/traffic.json`。
 
@@ -146,7 +189,8 @@ Cloudflare Pages 项目 xcoco-blog  → 自动构建 → xcoco.cc
 | 对象 | 策略 | 原因 |
 |---|---|---|
 | HTML | **不缓存**（`cf-cache-status: DYNAMIC`） | 站小，缓存省不下多少，且制造「改了不生效」 |
-| 静态资源 `.css/.js/字体/图片` | 边缘 **30 天** | 省带宽；**改文件必须升 `?v=日期` 版本串** |
+| 静态资源 `.css/.js/字体/图片` | 边缘 4 小时（Cache Rule `static-assets`） | 省带宽；**引用必须带内容指纹**，已由 `stamp-assets.py` 自动加 `?v=` |
+| `data/services.json` | 同静态资源 | 小、几乎不变；过期也只是兜底数据旧 |
 | `/api/*` `/rich100x/api/*` | `no-store` | 数据要实时 |
 | `aut.xcoco.cc` | 例外不缓存 | autMan 会话接口不能用 CDN 缓存 |
 
@@ -160,7 +204,7 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 - 数据源：Cloudflare Web Analytics (RUM)，site_tag `76abb682a6f546deb1993375781dbd9e`（zone 级，含所有子域）
 - 采集：`tools/fetch-cf-analytics.py`，workflow 命令 `--days 30 --out data/traffic.json`
 - 展示：`/stats/` 只显示**流量总量**；来源按类别汇总（直接访问 / 站内跳转 / 外部站点），**不显示具体域名**；热门页面用白名单只留本站公开路径
-- 状态探测：`/api/health` 从 D1 读 `probe`，5 秒超时，`redirect: manual`（302 也算活着）
+- 状态探测：见 §4.2
 
 ---
 
@@ -170,13 +214,18 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 |---|---|---|---|
 | 1 | 改完页面/数据看不到效果 | Cache Rule 把无扩展名路径当 HTML 缓存 1 小时 | 已删除该规则；静态资源仍缓存 |
 | 2 | 后台「一直读取中」 | 接口与页面分属两个 Access 应用，会话不通用 | 接口放到 `/rich100x/api/` 同前缀 |
-| 3 | Worker 返回 500 `error 1101` | `kv.get(key, {cacheTtl: 0})` 非法（最小 60 秒） | 用 D1，或 cacheTtl ≥60 |
+| 3 | Worker 返回 500 `error 1101` | `kv.get(key, {cacheTtl: 0})` 非法（最小 60 秒） | 用 D1；`cf.cacheTtl` 也别写 0 |
 | 4 | 外链按钮变成一行蓝字 | 主题/Hexo 过滤给外链 `<a>` 注入 `class="link"`，与手写 class 冲突（重复 class 属性，浏览器只认第一个） | 样式挂在包裹层上 |
 | 5 | 主题脚本改了 `.bak` 仍生效 | Hexo 加载 `themes/*/scripts/**` 下**所有文件**，不看扩展名 | 必须移出目录 |
 | 6 | 构建产物突然 31MB | 主题的 `source/`（js/webfonts）被复制进 `public/` | 用空主题 `themes/none` |
 | 7 | 部署后 chmod 噪音上百个 mode 变更 | NAS 新建文件默认 700 | `deploy.sh` 已加 `--chmod=D755,F755` |
 | 8 | `git clone` 偶发 `HTTP2 framing` 失败 | 网络层 | 改用 GitHub Contents API，或走 `deploy.sh` 的 ssh 通道 |
 | 9 | `1p.xcoco.cc` 曾 000 连不上 | 服务/证书状态变化，非配置问题 | `/api/health` 会显示，按需排查源站 |
+| 10 | 后台一改服务，分组「自己跑到其它」 | `functions/rich100x/api/services.js` 把分组白名单**写死**成 `['business','ops','bot','other']`，而真实分组是 `business/server/bot/contact/other`；连「对外/自用」开关（只发 `{public}`）都会带上旧 grp 被强制改成 `other` | 已改为读 `groups` 表校验（`validGroups()`），非法值才兜底 `other` |
+| 11 | 死链检查报一条不存在的链 | `deadlink.py` 扫到了内联 `<script>` 里拼 HTML 的 `href="' + esc(s.url) + '"` | 扫描前先剥掉 `<script>/<style>`，并跳过含引号/加号/模板变量的值 |
+| 12 | `robots.txt` 指向旧仓库域名 | 博客迁移后没改，`Sitemap:` 还写 `breeze88-hub.github.io` | 改成 `https://xcoco.cc/sitemap.xml`；sitemap 改手写（插件会漏 `skip_render` 页面，还把 `data/traffic.json` 当页面） |
+| 13 | 改了 CSS 回访用户看不到 | 静态资源边缘缓存 4 小时，HTML 里的引用却**没有** `?v=` 版本串（文档写了要求，但没人实现） | `tools/stamp-assets.py` 构建期自动按内容哈希打 `?v=` |
+| 14 | 首页首屏空一下 | 卡片全靠 `/api/services`，要等 Worker + D1 | 构建期快照 `data/services.json` 先画，接口后校（§4.1） |
 
 ---
 
@@ -184,12 +233,14 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 
 | # | 问题 | 建议 |
 |---|---|---|
-| 1 | `zf.xcoco.cc` 返回 404（聚合支付），卡片已设自用 | 上 ARM 查容器/vhost |
-| 2 | `ai.xcoco.cc`、`api.xcoco.cc` 返回 526（源站证书） | 查证书链 |
-| 3 | 客服QQ 卡片 `mqqwpa://...uin=2531166077` 暴露在 HTML，桌面点不动 | 方案：`/go/:slug` 中转 + `type: copy`（复制号码） |
-| 4 | ~~CF Pages 面板里仓库显示旧名~~ **已修（2026-12-04）**：在面板断开 Git 连接后重连 `xcoco-hub/xcoco-hub.github.io`，`source.config` 已更新，repo_id 不变、绑定与域名全部保留 |
+| 1 | ~~`zf.xcoco.cc` 返回 404~~ **已恢复（2026-12-04 实测 200）** | — |
+| 2 | `ai.xcoco.cc`、`api.xcoco.cc` 返回 526（源站证书） | 上 ARM 查证书链（CF 回源 SSL 模式 / 源站证书过期） |
+| 3 | ~~客服QQ 卡片 `mqqwpa://` 桌面点不动~~ **已修**：首页把非 http 协议的卡片改成「点击复制号码 + 轻提示」 | — |
+| 4 | ~~CF Pages 面板里仓库显示旧名~~ **已修（2026-12-04）**：断开 Git 连接后重连 `xcoco-hub/xcoco-hub.github.io` | — |
 | 5 | KV namespace `xcoco-services` 仍绑定但代码不用 | 可删，留着当回退 |
 | 6 | `themes/anzhiyu`（3.4MB）留在仓库作备份 | 可删 |
+| 7 | `svc-y6efdk`（`proxmox.rich100x.dpdns.org`）探测偶尔 5 秒超时 | dpdns.org 解析/家宽回源慢，可把该条 `probe` 留空或放宽超时 |
+| 8 | 后台仍是 `prompt()/confirm()` 原生弹窗 | 移动端体验一般，可换页内表单；功能不受影响 |
 
 ---
 
@@ -197,13 +248,14 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 
 | 想改什么 | 怎么做 |
 |---|---|
-| 改页面文案/样式 | 编辑 `source/**` 或 `source/css/nav.css` → `hexo generate` → `deploy.sh`（CSS 记得升 `?v=`） |
+| 改页面文案/样式 | 编辑 `source/**` 或 `source/css/nav.css` → `bash tools/build.sh` → `bash tools/deploy.sh`（`?v=` 自动生成，不用手改） |
 | 加/改服务卡片 | 打开 `/rich100x/`，用「+ 添加服务」；或直接改 D1 `services` 表 |
-| 加/改分组 | `/rich100x/` 顶部「分组」区块（↑↓ 调序 / 改名 / 删除 / 新建） |
+| 加/改分组 | `/rich100x/` 顶部「分组」区块（↑↓ 调序 / 改名 / 删除 / 新建）；新分组立刻可用，不用改代码 |
 | 改状态探测目标 | 编辑卡片里的「状态探测地址」（`probe`） |
 | 改缓存行为 | Zone → Rules → Cache Rules（ruleset 见 §7） |
 | 改流量采集 | `.github/workflows/traffic.yml` + `tools/fetch-cf-analytics.py` |
 | 换主题/加渲染页面 | 需要给 `themes/none` 补 layout，或换回真主题（注意产物会暴涨） |
+| 只想快速看线上数据 | 见 §3 的 curl 直连 D1 |
 
 ---
 
@@ -211,15 +263,18 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 
 ```bash
 cd /vol1/1000/Harness/blog-src
-npx hexo generate                         # 看输出体积，164KB 左右才正常
-python3 tools/deadlink.py                 # 应输出「死链条数: 0」
-bash tools/deploy.sh --dry-run            # 看变更文件数
+bash tools/build.sh                       # 快照 + 生成 + 版本串 + 死链（死链必须 0）
+bash tools/deploy.sh --dry-run            # 看变更文件数，不提交
+```
 
-# 线上
-curl -o /dev/null -w '%{http_code}\n' https://xcoco.cc/
+线上验收（`deploy.sh` 会自动跑一遍）：
+
+```bash
+for u in / /about/ /shop/ /stats/ /robots.txt /sitemap.xml /data/services.json /api/services /api/health; do
+  printf '%-22s %s\n' "$u" "$(curl -s -o /dev/null -m 25 -w '%{http_code}' "https://xcoco.cc$u")"
+done
+curl -s -o /dev/null -m 25 -w 'rich100x: %{http_code}（期望 302）\n' https://xcoco.cc/rich100x/
 curl -s https://xcoco.cc/api/services | python3 -m json.tool | head -20
-curl -s https://xcoco.cc/api/health   | python3 -m json.tool | head -20
-curl -o /dev/null -w '%{http_code}\n' https://xcoco.cc/rich100x/    # 期望 302（Access）
 ```
 
 ---
@@ -235,3 +290,18 @@ curl -o /dev/null -w '%{http_code}\n' https://xcoco.cc/rich100x/    # 期望 302
 | SSH | `~/.ssh/id_ed25519_github`；ARM 机器用 `ubuntu@170.9.27.60` + `~/.ssh/id_rsa` |
 
 `~` = `/vol1/@appshare/Harness`
+
+---
+
+## 14. 工具清单（`tools/`）
+
+| 文件 | 作用 |
+|---|---|
+| `build.sh` | 构建总入口：快照 → hexo generate → 版本串 → 死链 |
+| `deploy.sh` | 构建 + 推产物仓 + 线上验收（`--dry-run` / `--no-build` / `--msg`） |
+| `snapshot-services.py` | D1 → `source/data/services.json`（`--check` 只比对） |
+| `stamp-assets.py` | 给 HTML 里的静态资源引用打内容指纹 `?v=` |
+| `deadlink.py` | 站内死链扫描（会先剥掉 `<script>/<style>`） |
+| `fetch-cf-analytics.py` | Actions 用：抓 CF RUM 写 `data/traffic.json` |
+| `fetch-traffic.py` | 早期 GitHub Traffic 版本，已弃用，仅留档 |
+| `theme-patch.py` / `fontsheet.py` / `gen-covers.py` / `render-svg.js` / `scrape-posts.py` / `set-cf-beacon.py` | 博客时期的一次性脚本，站点不再用（`themes/anzhiyu` 一起可清理） |

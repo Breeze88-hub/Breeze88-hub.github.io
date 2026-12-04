@@ -6,8 +6,8 @@
 <title>xcoco</title>
 <meta name="description" content="xcoco —— 卡密商城、聚合支付与自建服务的一屏入口。">
 <meta name="theme-color" content="#5b7cff">
-<link rel="icon" href="/img/favicon-32.png">
-<link rel="stylesheet" href="/css/nav.css">
+<link rel="icon" href="/img/favicon-32.png?v=0bd23623">
+<link rel="stylesheet" href="/css/nav.css?v=a013ac61">
 </head>
 <body>
 <div class="wrap">
@@ -35,11 +35,16 @@
   </footer>
 </div>
 
+<div class="toast" id="toast"></div>
+
 <script>
 (function () {
   var root = document.getElementById('app');
   var q = document.getElementById('q');
   var cards = [];
+  var rendered = false;
+  var live = false;      // 是否已经拿到过接口数据（拿到之前快照随时可以被覆盖）
+  var healthAsked = false;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -47,12 +52,38 @@
     });
   }
   function isExternal(u) { return /^https?:\/\//i.test(String(u || '')); }
+  // 非 http(s) 的协议：mqqwpa://、tencent://、tel: 之类。
+  // 桌面浏览器点这些链接毫无反应，所以做成「点一下复制号码」。
+  function scheme(u) {
+    var m = /^([a-z][a-z0-9+.-]*):/i.exec(String(u || ''));
+    return m ? m[1].toLowerCase() : '';
+  }
+  function copyValue(u) {
+    var m = /[?&]uin=(\d+)/i.exec(String(u || ''));
+    if (m) return m[1];
+    var t = /^tel:(.+)$/i.exec(String(u || ''));
+    if (t) return t[1];
+    return String(u || '').replace(/^[a-z][a-z0-9+.-]*:\/*/i, '');
+  }
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.classList.remove('on'); }, 2000);
+  }
 
   function cardHTML(s) {
-    var host = isExternal(s.url) ? String(s.url).replace(/^https?:\/\//, '').replace(/\/$/, '') : String(s.url);
-    var external = isExternal(s.url) ? ' target="_blank" rel="noopener"' : '';
+    var u = String(s.url || '');
+    var proto = scheme(u);
+    var copy = proto && !/^https?$/i.test(proto);
+    var host = copy ? copyValue(u) : (isExternal(u) ? u.replace(/^https?:\/\//, '').replace(/\/$/, '') : u);
+    var external = isExternal(u) ? ' target="_blank" rel="noopener"' : '';
     var probeAttr = s.probe ? ' data-host="' + esc(s.id) + '"' : '';
-    return '<a class="card" href="' + esc(s.url) + '"' + external + probeAttr +
+    var copyAttr = copy ? ' data-copy="' + esc(copyValue(u)) + '"' : '';
+    var href = copy ? '#' : esc(u);
+    return '<a class="card" href="' + href + '"' + external + probeAttr + copyAttr +
       ' data-key="' + esc((s.name || '') + ' ' + host + ' ' + (s.desc || '')) + '">' +
       '<div class="ico ' + esc(s.color || 'i-web') + '">' + esc(s.icon || '·') + '</div>' +
       '<div class="meta"><div class="name">' + esc(s.name) +
@@ -63,14 +94,15 @@
   }
 
   function render(list, groupDefs) {
-    if (!list.length) {
-      root.innerHTML = '<div class="group"><div class="group-head"><h2>服务</h2></div><div class="empty">还没有对外展示的服务</div></div>';
+    if (!list || !list.length) {
+      root.innerHTML = '<div class="group"><div class="group-head"><h2>服务</h2></div>' +
+        '<div class="empty">还没有对外展示的服务</div></div>';
       return;
     }
     var byGroup = {};
     list.forEach(function (s) { (byGroup[s.group || 'other'] = byGroup[s.group || 'other'] || []).push(s); });
 
-    // 分组顺序以接口返回的 groups 为准；没登记的组名兜底成「其它」并追加到最后
+    // 分组顺序以 groups 为准；没登记的组名兜底成「其它」并追加到最后
     var defs = (groupDefs || []).slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
     var known = {};
     defs.forEach(function (g) { known[g.id] = true; });
@@ -78,61 +110,124 @@
       if (!known[gid]) defs.push({ id: gid, name: gid === 'other' ? '其它' : gid, order: 900 });
     });
 
-    var html = defs.filter(function (g) { return byGroup[g.id] && byGroup[g.id].length; }).map(function (g) {
+    root.innerHTML = defs.filter(function (g) { return byGroup[g.id] && byGroup[g.id].length; }).map(function (g) {
       return '<section class="group"><div class="group-head"><h2>' + esc(g.name) + '</h2></div>' +
         '<div class="grid">' + byGroup[g.id].map(cardHTML).join('') + '</div></section>';
     }).join('');
-    root.innerHTML = html;
     cards = [].slice.call(document.querySelectorAll('.card'));
-    bindFilter();
-    loadHealth();
+    rendered = true;
+    applyFilter();
+    if (!healthAsked) { healthAsked = true; loadHealth(); }
   }
 
-  function bindFilter() {
-    q.addEventListener('input', function () {
-      var v = q.value.trim().toLowerCase(), hit = 0;
-      cards.forEach(function (c) {
-        var k = (c.getAttribute('data-key') || '').toLowerCase();
-        var show = !v || k.indexOf(v) >= 0;
-        c.style.display = show ? '' : 'none';
-        if (show) hit++;
-      });
-      [].slice.call(document.querySelectorAll('.group')).forEach(function (g) {
-        var any = [].slice.call(g.querySelectorAll('.card')).some(function (c) { return c.style.display !== 'none'; });
-        g.style.display = any ? '' : 'none';
-      });
-      document.getElementById('empty').style.display = hit ? 'none' : '';
+  function applyFilter() {
+    var v = q.value.trim().toLowerCase(), hit = 0;
+    cards.forEach(function (c) {
+      var k = (c.getAttribute('data-key') || '').toLowerCase();
+      var show = !v || k.indexOf(v) >= 0;
+      c.style.display = show ? '' : 'none';
+      if (show) hit++;
     });
+    [].slice.call(document.querySelectorAll('.group')).forEach(function (g) {
+      var any = [].slice.call(g.querySelectorAll('.card')).some(function (c) { return c.style.display !== 'none'; });
+      g.style.display = any ? '' : 'none';
+    });
+    document.getElementById('empty').style.display = hit ? 'none' : '';
   }
 
+  q.addEventListener('input', applyFilter);
+
+  // ---- 状态点 ----
+  // 每次刷新页面都探测 12 个地址太重了，同一标签页内 60 秒复用上一次结果
+  function healthCacheKey() { return 'xcoco.health.v1'; }
+  function readHealthCache() {
+    try {
+      var raw = sessionStorage.getItem(healthCacheKey());
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      if (!d || !d.at || Date.now() - d.at > 60000) return null;
+      return d.data;
+    } catch (e) { return null; }
+  }
+  function paintHealth(d) {
+    var map = (d && d.hosts) || {};
+    cards.forEach(function (el) {
+      var v = map[el.getAttribute('data-host')];
+      var dot = el.querySelector('.dot');
+      if (!v || !dot) return;
+      var cls = (v.code >= 200 && v.code < 400) ? 'ok'
+        : (v.code === 401 || v.code === 403) ? 'warn' : 'bad';
+      dot.className = 'dot ' + cls;
+      dot.title = (v.code ? 'HTTP ' + v.code : '不可达') + (v.ms >= 0 ? ' · ' + v.ms + 'ms' : '');
+    });
+    var ts = document.getElementById('health-ts');
+    if (ts && d && d.checked) {
+      ts.textContent = '状态：' + new Date(d.checked).toLocaleTimeString('zh-CN', { hour12: false }) + ' 探测';
+    }
+  }
   function loadHealth() {
+    var cached = readHealthCache();
+    if (cached) { paintHealth(cached); return; }
     fetch('/api/health?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        var map = (d && d.hosts) || {};
-        cards.forEach(function (el) {
-          var v = map[el.getAttribute('data-host')];
-          var dot = el.querySelector('.dot');
-          if (!v || !dot) return;
-          var cls = (v.code >= 200 && v.code < 400) ? 'ok'
-            : (v.code === 401 || v.code === 403) ? 'warn' : 'bad';
-          dot.className = 'dot ' + cls;
-          dot.title = (v.code ? 'HTTP ' + v.code : '不可达') + (v.ms >= 0 ? ' · ' + v.ms + 'ms' : '');
-        });
-        var ts = document.getElementById('health-ts');
-        if (ts && d && d.checked) {
-          ts.textContent = '状态：实时探测 ' + new Date(d.checked).toLocaleTimeString('zh-CN', { hour12: false });
-        }
+        paintHealth(d);
+        try { sessionStorage.setItem(healthCacheKey(), JSON.stringify({ at: Date.now(), data: d })); } catch (e) {}
       })
       .catch(function () {});
   }
 
-  fetch('/api/services?t=' + Date.now(), { cache: 'no-store' })
-    .then(function (r) { return r.json(); })
-    .then(function (d) { render((d && d.services) || [], (d && d.groups) || []); })
-    .catch(function (e) {
-      root.innerHTML = '<div class="group"><div class="empty">服务列表读取失败（' + esc(e.message) + '）</div></div>';
-    });
+  // ---- 数据：快照先画，接口后校 ----
+  // /data/services.json 是构建期从 D1 导出的静态快照（1 KB，边缘缓存 30 天），
+  // 让首屏不必等 Worker + D1；随后 /api/services 一到就覆盖，数据仍以 D1 为准。
+  function fromSnapshot() {
+    return fetch('/data/services.json', { cache: 'default' })
+      .then(function (r) { if (!r.ok) throw new Error('snapshot ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (!live && d && d.services) render(d.services, d.groups || []);
+      });
+  }
+  function fromApi() {
+    return fetch('/api/services?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || !d.services) throw new Error('bad payload');
+        live = true;
+        render(d.services, d.groups || []);
+      });
+  }
+
+  fromSnapshot().catch(function () { /* 快照缺失不影响接口这条路 */ });
+  fromApi().catch(function (e) {
+    if (rendered) return;   // 快照已经画出来了，静默失败即可
+    root.innerHTML = '<div class="group"><div class="empty">服务列表读取失败（' + esc(e.message) + '）' +
+      '<br><br><a class="btn" href="/">重试</a></div></div>';
+  });
+
+  // 非 http 协议的卡片：点击复制号码
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-copy]') : null;
+    if (!el) return;
+    e.preventDefault();
+    var v = el.getAttribute('data-copy') || '';
+    var done = function () { toast('已复制 ' + v); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(v).then(done).catch(function () { fallbackCopy(v, done); });
+    } else {
+      fallbackCopy(v, done);
+    }
+  });
+  function fallbackCopy(v, done) {
+    var ta = document.createElement('textarea');
+    ta.value = v;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (err) { toast('复制失败，请手动记下 ' + v); }
+    document.body.removeChild(ta);
+  }
 
   document.addEventListener('keydown', function (e) {
     if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }

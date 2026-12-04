@@ -5,11 +5,13 @@
  */
 const TIMEOUT = 5000;
 
-// 探测专用 URL：加一个固定 query，避免探测响应写进站点首页的 CF 缓存键
+// 探测专用 URL：加一个每次都不同的 query，避免探测请求/响应落到 CF 缓存上。
+// （以前用固定的 ?xcoco_health=1 配合 cf.cacheTtl=0，但 cacheTtl 最小合法值是 60，
+//  写 0 属于踩坑记录里的非法用法；随机参数从根上解决，不依赖 cf 选项。）
 function probeUrl(u) {
   try {
     const url = new URL(u);
-    url.searchParams.set('xcoco_health', '1');
+    url.searchParams.set('xcoco_health', Math.random().toString(36).slice(2, 10));
     return url.toString();
   } catch (e) {
     return u;
@@ -30,8 +32,8 @@ async function probe(url) {
         'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
         'cache-control': 'no-cache',
       },
-      // 不让 CF 缓存探测请求/响应
-      cf: { cacheTtl: 0, cacheEverything: false },
+      // 明确要求回源（配合 probeUrl 的随机参数，双保险）
+      cf: { cacheEverything: false },
       signal: ctl.signal,
     });
     return { code: res.status, ms: Date.now() - t0 };

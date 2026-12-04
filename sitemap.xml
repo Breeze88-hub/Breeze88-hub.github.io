@@ -1,24 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 手写静态 sitemap：本站只有 4 个对外页面，插件生成的版本会漏掉 skip_render 的页面
+     （/about/ /shop/ /stats/），还把 /data/traffic.json 当页面收录。改页面时记得同步这里。 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  
   <url>
-    <loc>https://xcoco.cc/data/traffic.json</loc>
-    
-    <lastmod>2026-12-02</lastmod>
-    
+    <loc>https://xcoco.cc/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://xcoco.cc/shop/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://xcoco.cc/about/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
-  
-
-  <url>
-    <loc>https://xcoco.cc/</loc>
-    <lastmod>2026-12-04</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
-
-  
-
-  
 </urlset>

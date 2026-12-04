@@ -122,3 +122,20 @@
   .article { padding:18px 16px; }
   .page-head h1 { font-size:19px; }
 }
+
+/* ---- 通用小件：重试按钮 + 轻提示（首页/错误页共用，别再各写一份内联样式） ---- */
+.btn {
+  display:inline-block; padding:8px 15px; border-radius:9px; font-size:13.5px;
+  border:1px solid var(--line); background:var(--panel); color:var(--text);
+  text-decoration:none; cursor:pointer; transition:border-color .15s, color .15s;
+}
+.btn:hover { border-color:var(--brand); color:var(--brand); }
+
+.toast {
+  position:fixed; left:50%; transform:translateX(-50%) translateY(10px);
+  bottom:26px; max-width:80vw; padding:9px 16px; border-radius:10px;
+  background:var(--panel-2); border:1px solid var(--line); color:var(--text);
+  font-size:13px; box-shadow:var(--shadow, 0 10px 26px rgba(20,30,60,.18));
+  opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:50;
+}
+.toast.on { opacity:1; transform:translateX(-50%) translateY(0); }

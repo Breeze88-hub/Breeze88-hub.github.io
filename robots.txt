@@ -1,7 +1,9 @@
 User-agent: *
 Allow: /
-Disallow: /404.html
-Disallow: /tools/
-Disallow: /.github/
 
-Sitemap: https://breeze88-hub.github.io/sitemap.xml
+# 管理台、内部页面、构建配置不进索引
+Disallow: /rich100x/
+Disallow: /stats/
+Disallow: /404.html
+
+Sitemap: https://xcoco.cc/sitemap.xml

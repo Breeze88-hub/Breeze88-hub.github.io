@@ -18,8 +18,19 @@ const toApi = (r) => ({
   public: !!r.is_public, order: r.ord || 0,
 });
 
-function clean(body, fallback = {}) {
+// 分组白名单必须来自 groups 表本身。
+// 曾经这里写死过 ['business','ops','bot','other']，导致后台改「服务器」「联系」组的服务
+// （甚至只是切一下「对外/自用」开关）都被静默改成「其它」——分组看起来“自己乱跑”。
+async function validGroups(db) {
+  const { results } = await db.prepare('SELECT id FROM groups').all();
+  const set = new Set((results || []).map((r) => r.id));
+  set.add('other');
+  return set;
+}
+
+function clean(body, fallback = {}, allowed = null) {
   const src = { ...fallback, ...body };
+  const wantGrp = String(src.group || '').trim();
   const s = {
     id: String(src.id || '').trim(),
     name: String(src.name || '').trim(),
@@ -28,7 +39,7 @@ function clean(body, fallback = {}) {
     descr: String(src.desc || '').trim(),
     icon: String(src.icon || '').trim().slice(0, 4) || '·',
     color: String(src.color || 'i-web').trim(),
-    grp: ['business', 'ops', 'bot', 'other'].includes(src.group) ? src.group : 'other',
+    grp: wantGrp && (!allowed || allowed.has(wantGrp)) ? wantGrp : 'other',
     is_public: (src.public === true || src.public === 1 || src.public === 'true') ? 1 : 0,
     ord: Number.isFinite(+src.order) ? +src.order : 100,
   };
@@ -49,7 +60,7 @@ export async function onRequestPost(context) {
   if (!db) return json({ error: 'D1 binding missing' }, 500);
   let body;
   try { body = await context.request.json(); } catch (e) { return json({ error: 'bad json' }, 400); }
-  const s = clean(body);
+  const s = clean(body, {}, await validGroups(db));
   if (!s.name || !s.url) return json({ error: 'name 和 url 必填' }, 400);
   const dup = await db.prepare('SELECT id FROM services WHERE id = ?').bind(s.id).first();
   if (dup) return json({ error: 'id 已存在' }, 409);
@@ -70,7 +81,7 @@ export async function onRequestPut(context) {
   if (!cur) return json({ error: 'not found' }, 404);
   let body;
   try { body = await context.request.json(); } catch (e) { return json({ error: 'bad json' }, 400); }
-  const s = clean(body, toApi(cur));
+  const s = clean(body, toApi(cur), await validGroups(db));
   s.id = id;
   await db.prepare(
     'UPDATE services SET name=?,url=?,probe=?,descr=?,icon=?,color=?,grp=?,is_public=?,ord=?,updated_at=? WHERE id=?'
