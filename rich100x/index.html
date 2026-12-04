@@ -42,7 +42,7 @@
   <section class="group">
     <div class="group-head"><h2>服务器与运维</h2><span class="tag private">私有</span></div>
     <div class="grid">
-      <a class="card" href="https://1p.xcoco.cc/" target="_blank" rel="noopener" data-key="1Panel 面板 运维 容器 服务器 1p">
+      <a class="card" href="https://1p.xcoco.cc/" data-host="1p" data-host="1p" target="_blank" rel="noopener" data-key="1Panel 面板 运维 容器 服务器 1p">
         <div class="ico i-panel">1P</div>
         <div class="meta">
           <div class="name">1Panel 面板 <i class="dot bad"></i></div>
@@ -51,7 +51,7 @@
         </div>
       </a>
 
-      <a class="card" href="https://pm.xcoco.cc/" target="_blank" rel="noopener" data-key="pm 受保护 认证 项目">
+      <a class="card" href="https://pm.xcoco.cc/" data-host="pm" data-host="pm" target="_blank" rel="noopener" data-key="pm 受保护 认证 项目">
         <div class="ico i-web">P</div>
         <div class="meta">
           <div class="name">pm 服务 <i class="dot warn"></i></div>
@@ -65,7 +65,7 @@
   <section class="group">
     <div class="group-head"><h2>业务后台</h2><span class="tag private">私有</span></div>
     <div class="grid">
-      <a class="card" href="https://km.xcoco.cc/rich100x/" target="_blank" rel="noopener" data-key="卡密商城后台 km admin 商品 订单 独角数卡">
+      <a class="card" href="https://km.xcoco.cc/admin/" data-host="km" target="_blank" rel="noopener" data-key="卡密商城后台 km admin 商品 订单 独角数卡">
         <div class="ico i-shop">商</div>
         <div class="meta">
           <div class="name">卡密商城后台</div>
@@ -74,7 +74,7 @@
         </div>
       </a>
 
-      <a class="card" href="https://zf.xcoco.cc/rich100x/" target="_blank" rel="noopener" data-key="易支付后台 zf admin 商户 通道 结算">
+      <a class="card" href="https://zf.xcoco.cc/admin/" data-host="zf" target="_blank" rel="noopener" data-key="易支付后台 zf admin 商户 通道 结算">
         <div class="ico i-pay">付</div>
         <div class="meta">
           <div class="name">易支付后台</div>
@@ -88,7 +88,7 @@
   <section class="group">
     <div class="group-head"><h2>机器人与接口</h2><span class="tag private">私有</span></div>
     <div class="grid">
-      <a class="card" href="https://aut.xcoco.cc/rich100x" target="_blank" rel="noopener" data-key="AutMan 机器人 bot aut 插件 指令">
+      <a class="card" href="https://aut.xcoco.cc/admin" data-host="aut" target="_blank" rel="noopener" data-key="AutMan 机器人 bot aut 插件 指令">
         <div class="ico i-bot">A</div>
         <div class="meta">
           <div class="name">AutMan 机器人 <i class="dot ok"></i></div>
@@ -97,7 +97,7 @@
         </div>
       </a>
 
-      <a class="card" href="https://ai.xcoco.cc/" target="_blank" rel="noopener" data-key="AI 模型 接口 ai 中转">
+      <a class="card" href="https://ai.xcoco.cc/" data-host="ai" data-host="ai" target="_blank" rel="noopener" data-key="AI 模型 接口 ai 中转">
         <div class="ico i-ai">AI</div>
         <div class="meta">
           <div class="name">AI 服务 <i class="dot bad"></i></div>
@@ -106,7 +106,7 @@
         </div>
       </a>
 
-      <a class="card" href="https://a2a.xcoco.cc/" target="_blank" rel="noopener" data-key="a2a agent2api 网关">
+      <a class="card" href="https://a2a.xcoco.cc/" data-host="a2a" data-host="a2a" target="_blank" rel="noopener" data-key="a2a agent2api 网关">
         <div class="ico i-auth">a2</div>
         <div class="meta">
           <div class="name">a2a 网关 <i class="dot ok"></i></div>
@@ -115,7 +115,7 @@
         </div>
       </a>
 
-      <a class="card" href="https://api.xcoco.cc/" target="_blank" rel="noopener" data-key="api 接口 服务端">
+      <a class="card" href="https://api.xcoco.cc/" data-host="api" data-host="api" target="_blank" rel="noopener" data-key="api 接口 服务端">
         <div class="ico i-api">API</div>
         <div class="meta">
           <div class="name">API 域名 <i class="dot bad"></i></div>
@@ -130,7 +130,7 @@
 
   <footer>
     <a class="back" href="/">← 返回服务台</a>
-    <span>状态为 2026-12-02 手动快照；<code>noindex</code> 已设，勿在公开渠道分享本页</span>
+    <span><span id="health-ts">状态：实时探测</span>；<code>noindex</code> 已设，勿在公开渠道分享本页</span>
   </footer>
 </div>
 
@@ -157,5 +157,6 @@
     if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }
   });
 </script>
+<script src="/js/health.js" defer></script>
 </body>
 </html>
