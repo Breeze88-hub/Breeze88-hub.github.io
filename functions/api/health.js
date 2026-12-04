@@ -5,14 +5,33 @@
  */
 const TIMEOUT = 5000;
 
+// 探测专用 URL：加一个固定 query，避免探测响应写进站点首页的 CF 缓存键
+function probeUrl(u) {
+  try {
+    const url = new URL(u);
+    url.searchParams.set('xcoco_health', '1');
+    return url.toString();
+  } catch (e) {
+    return u;
+  }
+}
+
 async function probe(url) {
   const t0 = Date.now();
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT);
   try {
-    const res = await fetch(url, {
+    const res = await fetch(probeUrl(url), {
       method: 'GET', redirect: 'manual',
-      headers: { 'user-agent': 'xcoco-status-probe/1.0' },
+      // 必须带 Accept：部分站点（如彩虹易支付 txprotect）对无 Accept/空 UA 的请求直接回 404
+      headers: {
+        'user-agent': 'xcoco-status-probe/1.0',
+        accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+        'cache-control': 'no-cache',
+      },
+      // 不让 CF 缓存探测请求/响应
+      cf: { cacheTtl: 0, cacheEverything: false },
       signal: ctl.signal,
     });
     return { code: res.status, ms: Date.now() - t0 };
