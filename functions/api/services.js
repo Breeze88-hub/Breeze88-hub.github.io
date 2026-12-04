@@ -1,36 +1,39 @@
 /**
  * 公开服务列表（前台用）
- * GET /api/services  → 只返回 public: true 的服务
- * 数据源：KV 绑定的 SERVICES / key = services
+ * GET /api/services → 只返回 is_public = 1 的服务
+ * 数据源：D1（绑定变量 DB，表 services）
+ *
+ * 用 D1 而不是 KV：KV 写入后全球同步要几分钟，D1 读主库是强一致的。
  */
-export async function onRequest(context) {
-  const kv = context.env.SERVICES;
-  if (!kv) {
-    return new Response(JSON.stringify({ error: 'KV binding missing' }), {
-      status: 500,
-      headers: { 'content-type': 'application/json; charset=utf-8' },
-    });
-  }
-  const raw = await kv.get('services', { cacheTtl: 60 });
-  let data = { services: [] };
-  try { data = JSON.parse(raw || '{"services":[]}'); } catch (e) {}
-
-  const list = (data.services || [])
-    .filter((s) => s && s.public)
-    .sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(String(b.name)));
-
-  // 前台只暴露渲染需要的字段
-  const out = list.map((s) => ({
-    id: s.id, name: s.name, url: s.url, desc: s.desc || '',
-    icon: s.icon || '', color: s.color || '', group: s.group || 'business',
-    probe: s.probe || '', order: s.order || 0,
-  }));
-
-  return new Response(JSON.stringify({ services: out, updated: data.updated || null }), {
+const json = (obj, status = 200) =>
+  new Response(JSON.stringify(obj), {
+    status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store, max-age=0',
       'access-control-allow-origin': '*',
     },
   });
+
+export async function onRequest(context) {
+  const db = context.env.DB;
+  if (!db) return json({ error: 'D1 binding missing' }, 500);
+
+  const { results } = await db
+    .prepare('SELECT id,name,url,probe,descr,icon,color,grp,ord FROM services WHERE is_public = 1 ORDER BY ord, name')
+    .all();
+
+  const services = (results || []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    url: r.url,
+    probe: r.probe || '',
+    desc: r.descr || '',
+    icon: r.icon || '',
+    color: r.color || 'i-web',
+    group: r.grp || 'other',
+    order: r.ord || 0,
+  }));
+
+  return json({ services, count: services.length });
 }

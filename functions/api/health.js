@@ -1,9 +1,7 @@
 /**
- * 站点状态探测（Cloudflare Pages Function）
- * GET /api/health
- *
- * 探测列表从 KV 的 services 里读（只探 probe 非空的），
- * 新增服务时不用改代码。
+ * 站点状态探测
+ * GET /api/health → 逐个探测 services 表里 probe 非空的地址
+ * 探测列表来自 D1，新增服务自动纳入。
  */
 const TIMEOUT = 5000;
 
@@ -25,22 +23,21 @@ async function probe(url) {
 }
 
 export async function onRequest(context) {
-  const kv = context.env.SERVICES;
-  let services = [];
-  if (kv) {
-    try { services = (JSON.parse((await kv.get('services', { cacheTtl: 60 })) || '{"services":[]}').services) || []; } catch (e) {}
+  const db = context.env.DB;
+  const hosts = {};
+  if (!db) {
+    return new Response(JSON.stringify({ checked: new Date().toISOString(), hosts, error: 'D1 binding missing' }), {
+      status: 500, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    });
   }
-  // 同一地址只探一次（多个入口可能指向同一个 host）
-  const targets = [...new Set(services.map((s) => s.probe).filter(Boolean))];
+
+  const { results } = await db.prepare("SELECT id, probe FROM services WHERE probe IS NOT NULL AND probe != ''").all();
+  const rows = results || [];
+  const targets = [...new Set(rows.map((r) => r.probe))];
 
   const pairs = await Promise.all(targets.map(async (u) => [u, await probe(u)]));
   const byUrl = Object.fromEntries(pairs);
-
-  // 按服务 id 给出状态，方便前端直接对应卡片
-  const hosts = {};
-  services.forEach((s) => {
-    if (s && s.id && s.probe && byUrl[s.probe]) hosts[s.id] = byUrl[s.probe];
-  });
+  rows.forEach((r) => { if (byUrl[r.probe]) hosts[r.id] = byUrl[r.probe]; });
 
   return new Response(JSON.stringify({ checked: new Date().toISOString(), hosts }), {
     headers: {
