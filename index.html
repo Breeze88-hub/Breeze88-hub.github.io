@@ -1,11 +1,10 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<!-- site: xcoco.cc | repo: xcoco-hub/xcoco-hub.github.io -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>xcoco</title>
-<meta name="description" content="xcoco —— 卡密商城、聚合支付、博客与流量看板的一屏入口。">
+<meta name="description" content="xcoco —— 卡密商城、聚合支付与自建服务的一屏入口。">
 <meta name="theme-color" content="#5b7cff">
 <link rel="icon" href="/img/favicon.png">
 <link rel="stylesheet" href="/css/nav.css">
@@ -24,83 +23,114 @@
     </label>
   </header>
 
-  <section class="group">
-    <div class="group-head"><h2>服务</h2><span class="tag">对外</span></div>
-    <div class="grid">
-      <a class="card" href="https://km.xcoco.cc/" target="_blank" rel="noopener" data-host="km" data-key="卡密商城 km 卡密 授权 充值 发卡 商城">
-        <div class="ico i-shop">商</div>
-        <div class="meta">
-          <div class="name">卡密商城 <i class="dot ok"></i></div>
-          <div class="host">km.xcoco.cc</div>
-          <div class="desc">卡密 / 授权 / 充值，付款即交付</div>
-        </div>
-      </a>
-
-      <a class="card" href="https://zf.xcoco.cc/" target="_blank" rel="noopener" data-host="zf" data-key="聚合支付 zf 易支付 收款 订单 回调">
-        <div class="ico i-pay">付</div>
-        <div class="meta">
-          <div class="name">聚合支付 <i class="dot ok"></i></div>
-          <div class="host">zf.xcoco.cc</div>
-          <div class="desc">彩虹易支付，订单与回调</div>
-        </div>
-      </a>
-
-      <a class="card" href="/stats/" data-key="流量看板 stats 访问 PV 数据 统计">
-        <div class="ico i-stats">看</div>
-        <div class="meta">
-          <div class="name">流量看板 <i class="dot ok"></i></div>
-          <div class="host">xcoco.cc/stats</div>
-          <div class="desc">PV / 会话 / 来源，按日累积</div>
-        </div>
-      </a>
-
-      <a class="card" href="/shop/" data-key="商城说明 shop 怎么买 发货 售后">
-        <div class="ico i-web">说</div>
-        <div class="meta">
-          <div class="name">商城说明 <i class="dot ok"></i></div>
-          <div class="host">xcoco.cc/shop</div>
-          <div class="desc">卖什么、怎么发货、售后怎么走</div>
-        </div>
-      </a>
-
-      <a class="card" href="/about/" data-key="关于 about 联系 介绍">
-        <div class="ico i-auth">关</div>
-        <div class="meta">
-          <div class="name">关于 <i class="dot ok"></i></div>
-          <div class="host">xcoco.cc/about</div>
-          <div class="desc">这个站写什么、怎么联系</div>
-        </div>
-      </a>
-    </div>
-  </section>
+  <div id="app">
+    <div class="group"><div class="group-head"><h2>加载中</h2></div><div class="empty">正在读取服务列表…</div></div>
+  </div>
 
   <div class="empty" id="empty" style="display:none">没有匹配的服务</div>
 
   <footer>
     <span>下单与支付在 <code>km.xcoco.cc</code> 完成，本站只做入口</span>
-    <span>© xcoco</span>
+    <span id="health-ts" class="muted"></span>
   </footer>
 </div>
 
 <script>
-  const q = document.getElementById('q');
-  const cards = [...document.querySelectorAll('.card')];
-  const empty = document.getElementById('empty');
-  q.addEventListener('input', () => {
-    const v = q.value.trim().toLowerCase();
-    let hit = 0;
-    cards.forEach(c => {
-      const k = ((c.dataset.key || '') + ' ' + c.textContent).toLowerCase();
-      const show = !v || k.includes(v);
-      c.style.display = show ? '' : 'none';
-      if (show) hit++;
+(function () {
+  var GROUP_LABEL = { business: '服务', ops: '运维', bot: '接口', other: '其它' };
+  var root = document.getElementById('app');
+  var q = document.getElementById('q');
+  var cards = [];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
     });
-    empty.style.display = hit ? 'none' : '';
-  });
-  document.addEventListener('keydown', e => {
+  }
+  function isExternal(u) { return /^https?:\/\//i.test(String(u || '')); }
+
+  function cardHTML(s) {
+    var host = isExternal(s.url) ? String(s.url).replace(/^https?:\/\//, '').replace(/\/$/, '') : String(s.url);
+    var external = isExternal(s.url) ? ' target="_blank" rel="noopener"' : '';
+    var probeAttr = s.probe ? ' data-host="' + esc(s.id) + '"' : '';
+    return '<a class="card" href="' + esc(s.url) + '"' + external + probeAttr +
+      ' data-key="' + esc((s.name || '') + ' ' + host + ' ' + (s.desc || '')) + '">' +
+      '<div class="ico ' + esc(s.color || 'i-web') + '">' + esc(s.icon || '·') + '</div>' +
+      '<div class="meta"><div class="name">' + esc(s.name) +
+      (s.probe ? ' <i class="dot" title="检测中"></i>' : '') + '</div>' +
+      '<div class="host">' + esc(host) + '</div>' +
+      (s.desc ? '<div class="desc">' + esc(s.desc) + '</div>' : '') +
+      '</div></a>';
+  }
+
+  function render(list) {
+    if (!list.length) {
+      root.innerHTML = '<div class="group"><div class="group-head"><h2>服务</h2></div><div class="empty">还没有对外展示的服务</div></div>';
+      return;
+    }
+    var groups = {};
+    list.forEach(function (s) { (groups[s.group || 'other'] = groups[s.group || 'other'] || []).push(s); });
+    var order = ['business', 'ops', 'bot', 'other'];
+    var html = order.filter(function (g) { return groups[g]; }).map(function (g) {
+      return '<section class="group"><div class="group-head"><h2>' + (GROUP_LABEL[g] || g) + '</h2></div>' +
+        '<div class="grid">' + groups[g].map(cardHTML).join('') + '</div></section>';
+    }).join('');
+    root.innerHTML = html;
+    cards = [].slice.call(document.querySelectorAll('.card'));
+    bindFilter();
+    loadHealth();
+  }
+
+  function bindFilter() {
+    q.addEventListener('input', function () {
+      var v = q.value.trim().toLowerCase(), hit = 0;
+      cards.forEach(function (c) {
+        var k = (c.getAttribute('data-key') || '').toLowerCase();
+        var show = !v || k.indexOf(v) >= 0;
+        c.style.display = show ? '' : 'none';
+        if (show) hit++;
+      });
+      [].slice.call(document.querySelectorAll('.group')).forEach(function (g) {
+        var any = [].slice.call(g.querySelectorAll('.card')).some(function (c) { return c.style.display !== 'none'; });
+        g.style.display = any ? '' : 'none';
+      });
+      document.getElementById('empty').style.display = hit ? 'none' : '';
+    });
+  }
+
+  function loadHealth() {
+    fetch('/api/health', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var map = (d && d.hosts) || {};
+        cards.forEach(function (el) {
+          var v = map[el.getAttribute('data-host')];
+          var dot = el.querySelector('.dot');
+          if (!v || !dot) return;
+          var cls = (v.code >= 200 && v.code < 400) ? 'ok'
+            : (v.code === 401 || v.code === 403) ? 'warn' : 'bad';
+          dot.className = 'dot ' + cls;
+          dot.title = (v.code ? 'HTTP ' + v.code : '不可达') + (v.ms >= 0 ? ' · ' + v.ms + 'ms' : '');
+        });
+        var ts = document.getElementById('health-ts');
+        if (ts && d && d.checked) {
+          ts.textContent = '状态：实时探测 ' + new Date(d.checked).toLocaleTimeString('zh-CN', { hour12: false });
+        }
+      })
+      .catch(function () {});
+  }
+
+  fetch('/api/services', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { render((d && d.services) || []); })
+    .catch(function (e) {
+      root.innerHTML = '<div class="group"><div class="empty">服务列表读取失败（' + esc(e.message) + '）</div></div>';
+    });
+
+  document.addEventListener('keydown', function (e) {
     if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); }
   });
+})();
 </script>
-<script src="/js/health.js" defer></script>
 </body>
 </html>

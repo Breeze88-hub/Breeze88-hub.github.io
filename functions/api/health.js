@@ -1,25 +1,10 @@
 /**
  * 站点状态探测（Cloudflare Pages Function）
- * 路由：/api/health
+ * GET /api/health
  *
- * 浏览器里 JS 跨域探测别的站会被 CORS 拦，这个函数跑在 Cloudflare 边缘，
- * 由服务端逐个请求各子域，把状态码和耗时返回给页面，前端据此染色。
- *
- * 返回：{ "km": {"code":200,"ms":120}, "ai": {"code":526,"ms":80}, ... }
- *   code = 0 表示连不上/超时；302 算可达（跳登录）；401/403 记为需认证
+ * 探测列表从 KV 的 services 里读（只探 probe 非空的），
+ * 新增服务时不用改代码。
  */
-
-const TARGETS = [
-  ['km', 'https://km.xcoco.cc/'],
-  ['zf', 'https://zf.xcoco.cc/'],
-  ['1p', 'https://1p.xcoco.cc/'],
-  ['ai', 'https://ai.xcoco.cc/'],
-  ['aut', 'https://aut.xcoco.cc/'],
-  ['pm', 'https://pm.xcoco.cc/'],
-  ['a2a', 'https://a2a.xcoco.cc/'],
-  ['api', 'https://api.xcoco.cc/'],
-];
-
 const TIMEOUT = 5000;
 
 async function probe(url) {
@@ -28,27 +13,38 @@ async function probe(url) {
   const timer = setTimeout(() => ctl.abort(), TIMEOUT);
   try {
     const res = await fetch(url, {
-      method: 'GET',
-      redirect: 'manual',          // 别跟到登录页，302 本身就是“活着”的证据
+      method: 'GET', redirect: 'manual',
       headers: { 'user-agent': 'xcoco-status-probe/1.0' },
       signal: ctl.signal,
     });
     return { code: res.status, ms: Date.now() - t0 };
   } catch (e) {
-    const msg = String((e && e.name) || e);
-    return { code: 0, ms: Date.now() - t0, err: msg === 'AbortError' ? 'timeout' : 'unreachable' };
-  } finally {
-    clearTimeout(timer);
-  }
+    const n = String((e && e.name) || e);
+    return { code: 0, ms: Date.now() - t0, err: n === 'AbortError' ? 'timeout' : 'unreachable' };
+  } finally { clearTimeout(timer); }
 }
 
 export async function onRequest(context) {
-  const results = await Promise.all(TARGETS.map(async ([key, url]) => [key, await probe(url)]));
-  const payload = Object.fromEntries(results);
-  return new Response(JSON.stringify({ checked: new Date().toISOString(), hosts: payload }), {
+  const kv = context.env.SERVICES;
+  let services = [];
+  if (kv) {
+    try { services = (JSON.parse((await kv.get('services')) || '{"services":[]}').services) || []; } catch (e) {}
+  }
+  // 同一地址只探一次（多个入口可能指向同一个 host）
+  const targets = [...new Set(services.map((s) => s.probe).filter(Boolean))];
+
+  const pairs = await Promise.all(targets.map(async (u) => [u, await probe(u)]));
+  const byUrl = Object.fromEntries(pairs);
+
+  // 按服务 id 给出状态，方便前端直接对应卡片
+  const hosts = {};
+  services.forEach((s) => {
+    if (s && s.id && s.probe && byUrl[s.probe]) hosts[s.id] = byUrl[s.probe];
+  });
+
+  return new Response(JSON.stringify({ checked: new Date().toISOString(), hosts }), {
     headers: {
       'content-type': 'application/json; charset=utf-8',
-      // 边缘缓存 2 分钟：够新鲜，也不会每次刷页面都去打一遍所有子域
       'cache-control': 'public, max-age=120',
       'access-control-allow-origin': '*',
     },
