@@ -2,14 +2,16 @@
  * 联系入口中转：GET /go/<slug>
  *
  * 前端卡片只放 href="/go/<slug>"，号码和深链都不出现在 HTML 里。
- * 这里按 D1 里那条记录的 url 形态自动决定响应：
+ * 按 D1 里那条记录的 url 形态自动决定响应：
  *   url 是 http(s)://  → 302 直接跳（kind=jump）
- *   url 是自定义 scheme → 200 中转页，JS 唤起 App，2 秒没反应就露出二维码/号码（kind=view）
- *   url 为空、只有 qr   → 200 扫码页（kind=view）
- *   都没有             → 404 落地页
+ *   url 是自定义 scheme → 200 唤起页，JS 唤起 App，2 秒没反应就露出手动按钮 + 号码复制（kind=view）
+ *   url 为空           → 200 只有号码可复制的兜底页（kind=view）
  *
  * 只放行 is_public=1 的记录：自用渠道不会被 /go 探测到。
  * 每次访问异步写一条 clicks（waitUntil，不拖慢响应）。
+ *
+ * 2026-12-04：按需求去掉二维码。落地页只保留「唤起 / 复制账号」两条路径，
+ * 不再引用任何图片，页面体积从 ~12KB 图片降到纯文本。
  */
 
 const UA = {
@@ -42,9 +44,7 @@ const esc = (s) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // 落地页自带样式：不依赖 /css/nav.css，避免被边缘缓存挡住或主题改版影响
-function page({ title, icon, color, name, note, value, qr, autoUrl, hint, back = '/' }) {
-  hint = hint || '';
-  const hasQr = !!qr;
+function page({ title, icon, name, note, value, autoUrl, hint, back = '/' }) {
   const hasValue = !!value;
   const schemeScript = autoUrl
     ? `<script>(function(){var t=${JSON.stringify(autoUrl)};setTimeout(function(){try{location.href=t}catch(e){}},60)})()</script>`
@@ -64,18 +64,16 @@ function page({ title, icon, color, name, note, value, qr, autoUrl, hint, back =
   body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
     background:var(--bg);color:var(--text);padding:26px 18px;
     font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-  .box{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);
-    border-radius:18px;padding:26px 22px;text-align:center}
+  .box{width:100%;max-width:340px;background:var(--panel);border:1px solid var(--line);
+    border-radius:18px;padding:28px 22px;text-align:center}
   .ico{width:54px;height:54px;border-radius:15px;margin:0 auto 14px;display:flex;
     align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#fff;
     background:linear-gradient(135deg,#5b7cff,#8b5cf6)}
   h1{margin:0 0 6px;font-size:19px}
   .note{margin:0 0 18px;color:var(--muted);font-size:13.5px}
-  .qr{width:100%;max-width:236px;aspect-ratio:1;margin:0 auto 16px;border-radius:14px;
-    background:#fff;padding:8px;display:block}
-  .val{display:flex;gap:8px;align-items:center;justify-content:center;margin:0 0 16px}
+  .val{display:flex;gap:8px;align-items:center;justify-content:center;margin:0 0 16px;flex-wrap:wrap}
   .val code{background:rgba(128,128,128,.14);border:1px solid var(--line);border-radius:9px;
-    padding:8px 12px;font-size:14px;word-break:break-all}
+    padding:9px 13px;font-size:15px;letter-spacing:.02em;word-break:break-all}
   button,a.btn{display:inline-block;padding:10px 18px;border-radius:10px;font-size:14px;
     border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;
     text-decoration:none;transition:border-color .15s,color .15s}
@@ -90,10 +88,9 @@ function page({ title, icon, color, name, note, value, qr, autoUrl, hint, back =
   <div class="ico">${esc(icon || '·')}</div>
   <h1>${esc(name)}</h1>
   ${note ? `<p class="note">${esc(note)}</p>` : ''}
-  ${hasQr ? `<img class="qr" src="${esc(qr)}" alt="${esc(name)} 二维码" onerror="this.style.display='none'">` : ''}
   ${hasValue ? `<div class="val"><code id="v">${esc(value)}</code><button id="cp">复制</button></div>` : ''}
-  ${autoUrl ? `<p><a class="btn primary" href="${esc(autoUrl)}">没自动跳转？点这里</a></p>` : ''}
-  ${hasQr || hasValue ? '' : '<p class="note">这个入口还没配置好</p>'}
+  ${autoUrl ? `<p><a class="btn primary" href="${esc(autoUrl)}">打开 App</a></p>` : ''}
+  ${!hasValue && !autoUrl ? '<p class="note">这个入口还没配置好</p>' : ''}
   ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}
   <a class="back" href="${esc(back)}">← 返回 xcoco</a>
 </div>
@@ -158,7 +155,7 @@ export async function onRequest(context) {
   if (!slug) return html(page({ title: '没找到', name: '没找到', note: '缺少入口标识' }), 404);
 
   const row = await db
-    .prepare('SELECT id, name, url, qr, value, note, icon FROM services WHERE slug = ? AND is_public = 1')
+    .prepare('SELECT id, name, url, value, note, icon FROM services WHERE slug = ? AND is_public = 1')
     .bind(slug)
     .first();
 
@@ -167,20 +164,10 @@ export async function onRequest(context) {
   }
 
   const url = String(row.url || '').trim();
-  const isHttp = /^https?:\/\//i.test(url);
-  const fam = uaFamily(request.headers.get('user-agent') || '');
-  const inApp = fam === 'qq' || fam === 'wx' || fam === 'tg';
-  const onPhone = inApp || fam === 'mobile';
-  // 二维码只对「在电脑上、拿手机扫」这个场景有意义；
-  // 手机自己看自己的码没用，App 内浏览器里更是刚扫完又看到同一张码。
-  const showQr = !!row.qr && !onPhone;
-  const base = {
-    title: row.name, icon: row.icon, name: row.name, note: row.note, value: row.value,
-    qr: showQr ? row.qr : '',
-  };
+  const base = { title: row.name, icon: row.icon, name: row.name, note: row.note, value: row.value };
 
   // 1) 普通网页地址：直接 302，用户无感
-  if (isHttp) {
+  if (/^https?:\/\//i.test(url)) {
     context.waitUntil(track(context, slug, 'jump', request));
     return new Response(null, {
       status: 302,
@@ -188,25 +175,25 @@ export async function onRequest(context) {
     });
   }
 
-  // 2) 自定义 scheme：不能 302（浏览器行为不一致且无法兜底），走中转页
+  // 2) 自定义 scheme：不能 302（浏览器行为不一致且无法兜底），走唤起页
   if (url) {
+    const fam = uaFamily(request.headers.get('user-agent') || '');
+    const onPhone = fam === 'mobile' || fam === 'qq' || fam === 'wx' || fam === 'tg';
     context.waitUntil(track(context, slug, 'view', request));
     return html(page({
       ...base,
       // 桌面端不自动触发：只会弹「打开外部程序」的无效提示，交给按钮由用户决定
       autoUrl: onPhone ? url : '',
       hint: onPhone
-        ? (row.value ? '没反应就点上面的按钮，或复制号码到 App 里搜索添加' : '没反应就点上面的按钮')
-        : (showQr
-            ? '用手机扫码打开；在手机上会直接唤起 App'
-            : (row.value ? '复制号码到手机 App 里搜索添加' : '')),
+        ? (row.value ? '没反应就点上面的按钮，或复制账号到 App 里搜索' : '没反应就点上面的按钮')
+        : (row.value ? '复制账号到手机 App 里搜索添加' : ''),
     }));
   }
 
-  // 3) 只有二维码 / 号码：扫码页
+  // 3) 没配链接：只给可复制的账号
   context.waitUntil(track(context, slug, 'view', request));
   return html(page({
     ...base,
-    hint: row.value && onPhone ? '复制号码，到 App 里搜索添加' : '',
+    hint: row.value ? '复制账号，到 App 里搜索添加' : '',
   }));
 }
