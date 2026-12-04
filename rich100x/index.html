@@ -91,11 +91,12 @@
     <h1>xcoco 管理台 <span class="sec-badge">Cloudflare Access</span></h1>
     <a class="back" href="/">← 返回服务台</a>
   </div>
-  <p class="page-lede">所有服务都在这里（对外 + 自用）。「对外」开关决定它是否出现在服务台首页。</p>
+  <p class="page-lede">所有服务都在这里（对外 + 自用）。「对外」开关决定它是否出现在服务台首页。<br><span class="muted">改动即时写入 Cloudflare KV；前台读取可能有 30–60 秒的全球同步延迟。</span></p>
 
   <div class="toolbar">
     <span class="stat" id="stat">读取中…</span>
-    <button class="btn primary" id="addBtn" style="margin-left:auto">+ 添加服务</button>
+    <button class="btn" id="reloadBtn" style="margin-left:auto">刷新列表</button>
+    <button class="btn primary" id="addBtn">+ 添加服务</button>
     <span id="health-ts" class="stat"></span>
   </div>
 
@@ -117,7 +118,7 @@
         <input type="text" id="f-name" placeholder="卡密商城" required>
       </div>
       <div class="field">
-        <label>地址 *</label>
+        <label>卡片链接 *（点击卡片去哪）</label>
         <input type="text" id="f-url" placeholder="https://km.xcoco.cc/ 或 /stats/" required>
       </div>
       <div class="field">
@@ -125,9 +126,9 @@
         <input type="text" id="f-desc" placeholder="一句话说明这个服务干什么">
       </div>
       <div class="field">
-        <label>状态探测地址</label>
-        <input type="text" id="f-probe" placeholder="留空则不探测；一般填站点根地址">
-        <div class="hint">填了才会在卡片上显示红绿点（由 /api/health 每 2 分钟探测一次）</div>
+        <label>状态探测地址（只用于红绿点）</label>
+        <input type="text" id="f-probe" placeholder="留空则不探测；一般填站点根地址，不要带后台路径">
+        <div class="hint">这里填的是「探测哪个地址判断死活」，不影响卡片点击跳转；改链接请用上面的「卡片链接」</div>
       </div>
       <div class="cols">
         <div class="field">
@@ -293,6 +294,7 @@
   }
   function closeForm() { $('mask').classList.remove('on'); }
 
+  $('reloadBtn').addEventListener('click', function () { toast('正在从 KV 重新读取…'); load(); });
   $('addBtn').addEventListener('click', function () { openForm(null); });
   $('cancelBtn').addEventListener('click', closeForm);
   $('mask').addEventListener('click', function (e) { if (e.target === $('mask')) closeForm(); });
@@ -315,7 +317,16 @@
     $('saveBtn').disabled = true;
     var req = id ? api('PUT', '/rich100x/api/services?id=' + encodeURIComponent(id), body)
                  : api('POST', '/rich100x/api/services', body);
-    req.then(function () { closeForm(); toast('已保存'); load(); })
+    req.then(function (res) {
+      var svc = res && res.service;
+      if (svc) {
+        var i = list.findIndex(function (x) { return x.id === svc.id; });
+        if (i >= 0) list[i] = svc; else list.push(svc);
+        list.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+      }
+      closeForm(); render();
+      toast('已保存 · 前台生效约需 30–60 秒');
+    })
       .catch(function (err) { toast(err.message); })
       .finally(function () { $('saveBtn').disabled = false; });
   });
@@ -333,7 +344,10 @@
       if (!s) return;
       if (!confirm('删除「' + s.name + '」？\n这条记录会从清单里移除（不影响服务本身）。')) return;
       api('DELETE', '/rich100x/api/services?id=' + encodeURIComponent(did))
-        .then(function () { toast('已删除'); load(); })
+        .then(function () {
+          list = list.filter(function (x) { return x.id !== did; });
+          render(); toast('已删除 · 前台生效约需 30–60 秒');
+        })
         .catch(function (err) { toast(err.message); });
     }
   });
@@ -348,7 +362,13 @@
     var lbl = cb.parentElement.querySelector('.lbl');
     if (lbl) lbl.textContent = next ? '对外' : '自用';
     api('PUT', '/rich100x/api/services?id=' + encodeURIComponent(id), { public: next })
-      .then(function () { toast(next ? '已设为对外展示' : '已改为仅自用'); load(); })
+      .then(function (res) {
+        var svc = res && res.service;
+        var i = list.findIndex(function (x) { return x.id === id; });
+        if (i >= 0 && svc) list[i] = svc; else if (i >= 0) list[i].public = next;
+        render();
+        toast((next ? '已设为对外' : '已改为仅自用') + ' · 前台生效约需 30–60 秒');
+      })
       .catch(function (err) { cb.checked = !next; toast(err.message); });
   });
 
