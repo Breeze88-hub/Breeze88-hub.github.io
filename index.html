@@ -37,7 +37,6 @@
 
 <script>
 (function () {
-  var GROUP_LABEL = { business: '服务', ops: '运维', bot: '接口', other: '其它' };
   var root = document.getElementById('app');
   var q = document.getElementById('q');
   var cards = [];
@@ -63,17 +62,25 @@
       '</div></a>';
   }
 
-  function render(list) {
+  function render(list, groupDefs) {
     if (!list.length) {
       root.innerHTML = '<div class="group"><div class="group-head"><h2>服务</h2></div><div class="empty">还没有对外展示的服务</div></div>';
       return;
     }
-    var groups = {};
-    list.forEach(function (s) { (groups[s.group || 'other'] = groups[s.group || 'other'] || []).push(s); });
-    var order = ['business', 'ops', 'bot', 'other'];
-    var html = order.filter(function (g) { return groups[g]; }).map(function (g) {
-      return '<section class="group"><div class="group-head"><h2>' + (GROUP_LABEL[g] || g) + '</h2></div>' +
-        '<div class="grid">' + groups[g].map(cardHTML).join('') + '</div></section>';
+    var byGroup = {};
+    list.forEach(function (s) { (byGroup[s.group || 'other'] = byGroup[s.group || 'other'] || []).push(s); });
+
+    // 分组顺序以接口返回的 groups 为准；没登记的组名兜底成「其它」并追加到最后
+    var defs = (groupDefs || []).slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    var known = {};
+    defs.forEach(function (g) { known[g.id] = true; });
+    Object.keys(byGroup).forEach(function (gid) {
+      if (!known[gid]) defs.push({ id: gid, name: gid === 'other' ? '其它' : gid, order: 900 });
+    });
+
+    var html = defs.filter(function (g) { return byGroup[g.id] && byGroup[g.id].length; }).map(function (g) {
+      return '<section class="group"><div class="group-head"><h2>' + esc(g.name) + '</h2></div>' +
+        '<div class="grid">' + byGroup[g.id].map(cardHTML).join('') + '</div></section>';
     }).join('');
     root.innerHTML = html;
     cards = [].slice.call(document.querySelectorAll('.card'));
@@ -122,7 +129,7 @@
 
   fetch('/api/services?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { return r.json(); })
-    .then(function (d) { render((d && d.services) || []); })
+    .then(function (d) { render((d && d.services) || [], (d && d.groups) || []); })
     .catch(function (e) {
       root.innerHTML = '<div class="group"><div class="empty">服务列表读取失败（' + esc(e.message) + '）</div></div>';
     });
