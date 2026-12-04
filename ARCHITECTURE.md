@@ -1,6 +1,6 @@
 # xcoco 站点架构
 
-> 最后更新：2026-12-04 · 面向「下次接手的 AI / 人」：读完这一篇就能直接动手，不需要翻聊天记录。
+> 最后更新：2026-12-04（CF Pages 已重新连接新仓库名） · 面向「下次接手的 AI / 人」：读完这一篇就能直接动手，不需要翻聊天记录。
 
 ---
 
@@ -11,7 +11,7 @@
 | 站点 | `https://xcoco.cc`（Cloudflare Pages 项目 `xcoco-blog`） |
 | 源码工程 | `/vol1/1000/Harness/blog-src` |
 | 产物仓 | `xcoco-hub/xcoco-hub.github.io`（main） |
-| 预览域 | `https://breeze88-blog.pages.dev`（subdomain 改不了，不影响使用） |
+| 预览域 | `https://breeze88-blog.pages.dev`（subdomain 由创建时固定，改名/重连都不会变） |
 | 数据 | Cloudflare **D1** 库 `xcoco-services`（services 16 条 / groups 5 条） |
 | 页面 | 6 个纯静态 HTML，Hexo 只当构建器（空主题 `themes/none`） |
 | 后台 | `/rich100x/`，Cloudflare Access 保护（GitHub 登录） |
@@ -187,7 +187,7 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | 1 | `zf.xcoco.cc` 返回 404（聚合支付），卡片已设自用 | 上 ARM 查容器/vhost |
 | 2 | `ai.xcoco.cc`、`api.xcoco.cc` 返回 526（源站证书） | 查证书链 |
 | 3 | 客服QQ 卡片 `mqqwpa://...uin=2531166077` 暴露在 HTML，桌面点不动 | 方案：`/go/:slug` 中转 + `type: copy`（复制号码） |
-| 4 | CF Pages 面板里仓库仍显示旧名 `Breeze88-hub` | API 改不了 source；需在面板断开重连仓库，或重建项目 |
+| 4 | ~~CF Pages 面板里仓库显示旧名~~ **已修（2026-12-04）**：在面板断开 Git 连接后重连 `xcoco-hub/xcoco-hub.github.io`，`source.config` 已更新，repo_id 不变、绑定与域名全部保留 |
 | 5 | KV namespace `xcoco-services` 仍绑定但代码不用 | 可删，留着当回退 |
 | 6 | `themes/anzhiyu`（3.4MB）留在仓库作备份 | 可删 |
 
