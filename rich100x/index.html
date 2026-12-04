@@ -42,7 +42,8 @@
   .row .acts { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
 
   /* 对外开关 */
-  .sw { display:inline-flex; align-items:center; gap:7px; cursor:pointer; user-select:none; font-size:12.5px; color:var(--muted); }
+  .sw { display:inline-flex; align-items:center; gap:8px; cursor:pointer; user-select:none;
+    font-size:12.5px; color:var(--muted); white-space:nowrap; line-height:20px; margin:0; flex:0 0 auto; }
   .sw input { display:none; }
   .sw .track { width:36px; height:20px; border-radius:999px; background:var(--line); position:relative; transition:background .18s; }
   .sw .track::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
@@ -58,22 +59,29 @@
     padding:20px 22px; box-shadow:0 24px 60px rgba(0,0,0,.35); max-height:88vh; overflow:auto; }
   .modal h3 { margin:0 0 16px; font-size:16px; }
   .field { margin-bottom:13px; }
-  .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; }
+  .field > label:not(.sw) { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; }
   .field input[type=text], .field select {
     width:100%; padding:9px 12px; border-radius:9px; border:1px solid var(--line);
     background:var(--panel-2); color:var(--text); font-size:13.5px; outline:none; }
   .field input:focus, .field select:focus { border-color:var(--brand); }
   .field .hint { font-size:11.5px; color:var(--muted); margin-top:4px; }
   .cols { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .modal .foot { display:flex; gap:10px; justify-content:flex-end; margin-top:18px; }
+  /* 按钮固定在弹窗底部：手机上表单很长，不用滚到底才能保存 */
+  .modal .foot { display:flex; gap:10px; justify-content:flex-end; margin:18px -22px -20px;
+    padding:12px 22px calc(14px + env(safe-area-inset-bottom, 0px)); position:sticky; bottom:-20px;
+    background:var(--panel); border-top:1px solid var(--line); border-radius:0 0 16px 16px; }
   .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:26px; background:var(--panel);
     border:1px solid var(--line); border-radius:10px; padding:10px 16px; font-size:13px; box-shadow:var(--shadow);
     opacity:0; pointer-events:none; transition:opacity .2s; z-index:300; }
   .toast.on { opacity:1; }
   @media screen and (max-width:640px) {
+    .modal { max-height:92vh; padding:18px 16px; }
+    .modal .foot { margin:16px -16px -18px; padding:12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
     .row { flex-wrap:wrap; }
     .row .acts { width:100%; justify-content:flex-end; margin-top:8px; }
     .cols { grid-template-columns:1fr; }
+    .field .sw { margin-top:2px; }
+    .sw .track { flex:0 0 auto; }
   }
 </style>
 </head>
