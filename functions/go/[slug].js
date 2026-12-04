@@ -67,7 +67,7 @@ const esc = (s) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // 落地页自带样式：不依赖 /css/nav.css，避免被边缘缓存挡住或主题改版影响
-function page({ title, icon, name, note, value, autoUrl, hint, back = '/' }) {
+function page({ title, icon, name, note, value, autoUrl, hint, slug, back = '/' }) {
   const hasValue = !!value;
   const schemeScript = autoUrl
     ? `<script>(function(){var t=${JSON.stringify(autoUrl)};setTimeout(function(){try{location.href=t}catch(e){}},60)})()</script>`
@@ -121,7 +121,16 @@ function page({ title, icon, name, note, value, autoUrl, hint, back = '/' }) {
 (function(){
   var b=document.getElementById('cp'), v=document.getElementById('v');
   if(!b||!v) return;
-  function ok(){ b.textContent='已复制'; setTimeout(function(){ b.textContent='复制'; },1600); }
+  var SLUG=${JSON.stringify(slug || '')};
+  // 复制成功上报一次，/stats/ 的「复制」列才有数
+  function report(){
+    if(!SLUG) return;
+    try{
+      fetch('/api/click',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({slug:SLUG,kind:'copy'}),keepalive:true}).catch(function(){});
+    }catch(e){}
+  }
+  function ok(){ b.textContent='已复制'; report(); setTimeout(function(){ b.textContent='复制'; },1600); }
   function fallback(){ var t=document.createElement('textarea'); t.value=v.textContent;
     t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select();
     try{document.execCommand('copy');ok();}catch(e){}
@@ -194,7 +203,7 @@ export async function onRequest(context) {
   const urlWeb = String(row.url_web || '').trim();
   const fam = uaFamily(request.headers.get('user-agent') || '');
   const onPhone = fam === 'mobile' || fam === 'qq' || fam === 'wx' || fam === 'tg';
-  const base = { title: row.name, icon: row.icon, name: row.name, note: row.note, value: row.value };
+  const base = { title: row.name, icon: row.icon, name: row.name, note: row.note, value: row.value, slug };
 
   const jump = (target) => {
     context.waitUntil(track(context, slug, 'jump', request));

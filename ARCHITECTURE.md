@@ -214,6 +214,7 @@ clicks(id, slug, ts, kind, ua, ref, country)   -- kind: jump|view|copy；ua 只�
 4. **按入口**：名称 + 分组标签 + slug + 三列明细 + 占比条；标题行带「最近一次点击」时间
 
 口径：「跳转」= 点开直接 302 走（Q 群、TG）；「落地页」= 停在唤起页/复制页（QQ、QQ 机器人）；「复制」= 点了复制账号。
+`jump`/`view` 由 `/go` 自己写；`copy` 是前端行为，落地页复制成功后 `POST /api/click`（同 slug + 同 UA 家族 10 秒内去重）。
 
 ---
 
