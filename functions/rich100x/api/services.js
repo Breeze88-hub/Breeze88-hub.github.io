@@ -16,8 +16,8 @@ const toApi = (r) => ({
   id: r.id, name: r.name, url: r.url, probe: r.probe || '', desc: r.descr || '',
   icon: r.icon || '', color: r.color || 'i-web', group: r.grp || 'other',
   public: !!r.is_public, order: r.ord || 0,
-  // 联系入口三件套（qr 已按需求废弃，不再读写）
-  slug: r.slug || '', value: r.value || '', note: r.note || '',
+  // 联系入口：中转标识 / 可复制账号 / 桌面备用链接 / 备注
+  slug: r.slug || '', value: r.value || '', web: r.url_web || '', note: r.note || '',
 });
 
 // slug 只允许小写字母/数字/短横线，且要全局唯一（/go/<slug> 靠它定位）
@@ -51,6 +51,7 @@ function clean(body, fallback = {}, allowed = null) {
     ord: Number.isFinite(+src.order) ? +src.order : 100,
     slug: cleanSlug(src.slug),
     value: String(src.value || '').trim().slice(0, 120),
+    url_web: String(src.web || '').trim().slice(0, 300),
     note: String(src.note || '').trim().slice(0, 120),
   };
   if (!s.id) s.id = 'svc-' + Math.random().toString(36).slice(2, 8);
@@ -79,9 +80,9 @@ export async function onRequestPost(context) {
     if (taken) return json({ error: 'slug「' + s.slug + '」已被 ' + taken.id + ' 占用' }, 409);
   }
   await db.prepare(
-    'INSERT INTO services (id,name,url,probe,descr,icon,color,grp,is_public,ord,updated_at,slug,value,note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+    'INSERT INTO services (id,name,url,probe,descr,icon,color,grp,is_public,ord,updated_at,slug,value,url_web,note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
   ).bind(s.id, s.name, s.url, s.probe, s.descr, s.icon, s.color, s.grp, s.is_public, s.ord,
-         new Date().toISOString(), s.slug, s.value, s.note).run();
+         new Date().toISOString(), s.slug, s.value, s.url_web, s.note).run();
   const row = await db.prepare('SELECT * FROM services WHERE id = ?').bind(s.id).first();
   return json({ ok: true, service: toApi(row) });
 }
@@ -102,9 +103,9 @@ export async function onRequestPut(context) {
     if (taken) return json({ error: 'slug「' + s.slug + '」已被 ' + taken.id + ' 占用' }, 409);
   }
   await db.prepare(
-    'UPDATE services SET name=?,url=?,probe=?,descr=?,icon=?,color=?,grp=?,is_public=?,ord=?,updated_at=?,slug=?,value=?,note=? WHERE id=?'
+    'UPDATE services SET name=?,url=?,probe=?,descr=?,icon=?,color=?,grp=?,is_public=?,ord=?,updated_at=?,slug=?,value=?,url_web=?,note=? WHERE id=?'
   ).bind(s.name, s.url, s.probe, s.descr, s.icon, s.color, s.grp, s.is_public, s.ord,
-         new Date().toISOString(), s.slug, s.value, s.note, id).run();
+         new Date().toISOString(), s.slug, s.value, s.url_web, s.note, id).run();
   const row = await db.prepare('SELECT * FROM services WHERE id = ?').bind(id).first();
   return json({ ok: true, service: toApi(row) });
 }

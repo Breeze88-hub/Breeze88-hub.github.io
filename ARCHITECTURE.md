@@ -56,7 +56,7 @@
 
 | 路径 | 源文件 | 说明 |
 |---|---|---|
-| `/` | `source/index.html` | 服务台。先用 `data/services.json` 秒出卡片，再用 `/api/services` 静默校正 |
+| `/` | `source/index.html` | 服务台。**构建期把服务快照与状态快照内联进 HTML**，首屏零请求；空闲后再异步校正 |
 | `/about/` | `source/about/index.html` | 关于 |
 | `/shop/` | `source/shop/index.html` | 商城说明 |
 | `/stats/` | `source/stats/index.html` | 流量看板（`noindex`，读 `data/traffic.json`） |
@@ -110,7 +110,7 @@ curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$(cat cloudflare-
 | 路由 | 文件 | 保护 | 作用 |
 |---|---|---|---|
 | `GET /api/services` | `functions/api/services.js` | 公开 | 返回 `is_public=1` 的服务 + 有服务的分组 |
-| `GET /api/health` | `functions/api/health.js` | 公开 | 探测 `probe` 非空的地址，返回 `{id:{code,ms}}` |
+| `GET /api/health` | `functions/api/health.js` | 公开 | 探测 `probe` 非空的地址。`?scope=public` 只探公开服务；结果在 D1 `cache` 表缓存 45 秒 |
 | `GET/POST/PUT/DELETE /rich100x/api/services` | `functions/rich100x/api/services.js` | Access | 服务 CRUD |
 | `GET/POST/PUT/DELETE /rich100x/api/groups` | `functions/rich100x/api/groups.js` | Access | 分组 CRUD |
 | `GET /go/<slug>` | `functions/go/[slug].js` | 公开 | 联系入口中转（302 / 唤起页 / 扫码页）+ 埋点 |
@@ -120,6 +120,19 @@ curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$(cat cloudflare-
 **接口必须放在 `/rich100x/api/*` 下**：Cloudflare Access 的会话按 application 隔离，若单独保护 `/admin-api`，用户登录管理台后还会被要求二次授权，浏览器跟随跨域重定向会被 CORS 拦，页面表现为「一直读取中」。
 
 前端请求全部带 `?t=Date.now()` 且 `cache: no-store`（后台尤其需要，D1 强一致但边缘仍可能缓存 GET）。
+
+### 4.0 首屏为什么零请求（2026-12-04 提速）
+
+以前首屏要等三个请求：CSS、`data/services.json`、`/api/services`，再加上 `/api/health` 的 12 个外部探测。现在构建期把该内联的都内联了：
+
+| 手段 | 省掉什么 | 实现 |
+|---|---|---|
+| `nav.css` 内联进 `<style>` | 1 个 CSS 往返（移动网常 100–300ms） | `tools/inline.py` |
+| 服务快照内联成 `<script type="application/json" id="boot-services">` | 1 个 JSON 往返 + 等待接口 | 同上 |
+| 状态快照内联成 `boot-health` | 首屏一片灰点、要等探测 | 同上（构建期 curl 一次 `/api/health?scope=public`） |
+| 接口刷新推迟到 `requestIdleCallback` | 跟首屏抢带宽 | `source/index.html` |
+
+结果：**首屏 0 个网络请求**就画出全部卡片和状态点，之后空闲时再异步校正（数据仍以 D1 为准）。
 
 ### 4.1 首页为什么还要一份静态快照
 
@@ -134,6 +147,8 @@ curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$(cat cloudflare-
 ### 4.2 状态探测
 
 - 目标来自 D1（`probe` 非空），新增服务自动纳入；同一 URL 只探一次
+- **`?scope=public` 只探 `is_public=1`**（首页用），比全量少一半外部请求
+- **结果在 D1 `cache` 表存 45 秒**：首页每次刷新都会问一次，没必要每次真探；命中时返回 `{cached:true, age}`
 - 5 秒超时，`redirect: manual`（302 也算活着），必须带 `Accept`（彩虹易支付对空 Accept 直接 404）
 - 探测 URL 每次带**随机** `xcoco_health=<rand>`，避免落到 CF 缓存；`cf.cacheTtl` 不要再写 0（最小合法值 60，见坑 3）
 - 首页把探测结果在 `sessionStorage` 里复用 60 秒：刷新页面不会重新打 12 个请求
@@ -145,9 +160,10 @@ curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$(cat cloudflare-
 `services` 表为此加了 4 列：
 
 ```sql
-value  -- 可复制内容：QQ号 / @username / 群号 / wxid
-slug   -- 中转标识，全局唯一，只允许 [a-z0-9-]
-note   -- 卡片上那一行小字：「通常 10 分钟内回复」「自动应答」
+value    -- 可复制内容：QQ号 / @username / 群号 / wxid
+slug     -- 中转标识，全局唯一，只允许 [a-z0-9-]
+url_web  -- 桌面备用链接（可选）：主链接是 scheme 时，桌面端跳这里
+note     -- 卡片上那一行小字：「通常 10 分钟内回复」「自动应答」
 ```
 
 > 二维码列（`qr`）已于 2026-12-04 按需求删除：拖慢首页、视觉也乱，
@@ -155,12 +171,17 @@ note   -- 卡片上那一行小字：「通常 10 分钟内回复」「自动应
 
 `/go/<slug>` 的行为**按 `url` 的形态自动推导**，没有额外的 action 字段：
 
-| `url` 是什么 | 响应 | 埋点 |
+| `url` / `url_web` | 响应 | 埋点 |
 |---|---|---|
-| `http(s)://…` | **302 直接跳**，用户无感 | `jump` |
-| 自定义 scheme（`mqqapi://`、`weixin://`） | **200 唤起页**：JS 唤起 App，失败时给「打开 App」按钮 + 账号复制 | `view` |
-| 空 | 200 只有可复制账号的兜底页 | `view` |
+| `url` 是 `http(s)://` | 全平台 **302 直接跳** | `jump` |
+| `url` 是自定义 scheme，**手机** | **200 唤起页**：JS 唤起 App + 「打开 App」按钮 + 账号复制 | `view` |
+| `url` 是自定义 scheme，**桌面** | 有 `url_web` → 302 过去；没有 → 唤起页（只给账号复制） | `jump` / `view` |
+| `url` 空 | 有 `url_web` → 302；没有 → 只有账号复制的兜底页 | `jump` / `view` |
 | slug 不存在 / `is_public=0` | 404 | 不记 |
+
+**为什么要 `url_web`**：自定义 scheme 在桌面端点了没反应。Q 群这种「手机能唤起群名片、桌面有官方网页」的入口，两条链接各管一头，比全平台 302 到网页或全平台唤起都稳。
+
+`/go` 的查询结果在 Worker 进程内缓存 60 秒（`rowCache`）：`/go` 的流量特征是同一个 slug 被反复点，这层缓存省掉绝大部分 D1 往返。
 
 **为什么自定义 scheme 不 302**：302 到未知 scheme 各家浏览器行为不一致（Chrome 弹外部协议框、Safari 吞掉、WebView 直接拦），而且 302 之后**没法兜底**，用户就卡白屏。唤起页能兜住。
 
@@ -169,7 +190,7 @@ note   -- 卡片上那一行小字：「通常 10 分钟内回复」「自动应
 | slug | 名称 | 分组 | 行为 | 目标 |
 |---|---|---|---|---|
 | `kf` | QQ | 联系我 | 唤起页 | `mqqapi://card/show_pslcard`（打开名片，点「加好友」） |
-| `qq-group` | Q 群 | 联系我 | 302 跳转 | `https://qm.qq.com/q/3PMJrbxi1W`（官方群短链，群号 1138793319） |
+| `qq-group` | Q 群 | 联系我 | 唤起页 / 桌面 302 | `mqqapi://…card_type=group`（群号 1138793319）；`url_web` = `https://qm.qq.com/q/3PMJrbxi1W` |
 | `bot-qq` | QQ 机器人 | 机器人 | 唤起页 | `mqqapi://card/show_pslcard`（机器人就是普通 QQ 号） |
 | `bot-tg` | TG 机器人 | 机器人 | 302 跳转 | `https://t.me/King8866_bot?start=kf` |
 
@@ -285,6 +306,9 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | 16 | 302 到自定义 scheme 用户卡白屏 | 各家浏览器对未知 scheme 处理不一致，且 302 之后无法兜底 | 自定义 scheme 一律走「唤起页 + 2 秒兜底」，不 302 |
 | 17 | QQ 卡片手机端点不动 | `wpa.qq.com/msgrd` 早已降级成**中间页**：先 302 到 `wpa_jump_page`，让用户选「唤起QQ客户端 / 唤起微信客户端 / 查看二维码」，不是直接进聊天 | 改 `mqqapi://card/show_pslcard`（打开名片，点「加好友」） |
 | 18 | ~~扫码后页面又给你看同一张二维码~~ | 落地页把 `qr` 无条件渲染 | 二维码功能已整体移除（见欠债 10） |
+| 19 | 内联脚本把后台页也改了 | `inline.py` 用 `f == "index.html"` 判断首页，`public/rich100x/index.html` 同名也被命中 | 改成比绝对路径 `== PUB/index.html` |
+| 20 | 首屏状态点全是灰的 | 内联的健康数据在 `render()` 之前就 `paintHealth()`，那时 `cards` 还是空数组 | 先 `render()` 再 `paintHealth()`；并先置 `healthAsked` 避免重复请求 |
+| 21 | 内联/版本串步骤漏改一部分页面 | `hexo generate` 是增量的，`public/` 里上一轮加了 `?v=` 的 HTML 不会被重写 | `build.sh` 先 `hexo clean`；正则也容忍 `?v=` |
 
 ---
 
@@ -325,7 +349,8 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 
 ```bash
 cd /vol1/1000/Harness/blog-src
-bash tools/build.sh                       # 快照 + 生成 + 版本串 + 死链（死链必须 0）
+bash tools/build.sh                       # 快照 + 生成 + 内联 + 版本串 + 死链（死链必须 0）
+# 期望输出：内联 6 个 HTML（CSS 5 个）、首页数据快照已注入（含状态快照）、死链 0
 bash tools/deploy.sh --dry-run            # 看变更文件数，不提交
 ```
 
@@ -362,6 +387,7 @@ curl -s https://xcoco.cc/api/services | python3 -m json.tool | head -20
 | `build.sh` | 构建总入口：快照 → hexo generate → 版本串 → 死链 |
 | `deploy.sh` | 构建 + 推产物仓 + 线上验收（`--dry-run` / `--no-build` / `--msg`） |
 | `snapshot-services.py` | D1 → `source/data/services.json`（`--check` 只比对） |
+| `inline.py` | 内联 nav.css 与数据快照（首屏零请求），在 generate 之后、stamp 之前跑 |
 | `stamp-assets.py` | 给 HTML 里的静态资源引用打内容指纹 `?v=` |
 | `deadlink.py` | 站内死链扫描（会先剥掉 `<script>/<style>`） |
 | `d1-sql.py` | 把 `.sql` 逐条丢给 D1 HTTP API 执行（`--dry-run` 只看不跑） |

@@ -2,10 +2,13 @@
  * 联系入口中转：GET /go/<slug>
  *
  * 前端卡片只放 href="/go/<slug>"，号码和深链都不出现在 HTML 里。
- * 按 D1 里那条记录的 url 形态自动决定响应：
+ * 按 D1 里那条记录的两条链接自动决定响应（url = 主链接，url_web = 桌面备用）：
  *   url 是 http(s)://  → 302 直接跳（kind=jump）
- *   url 是自定义 scheme → 200 唤起页，JS 唤起 App，2 秒没反应就露出手动按钮 + 号码复制（kind=view）
- *   url 为空           → 200 只有号码可复制的兜底页（kind=view）
+ *   url 是自定义 scheme → 手机：唤起页（JS 唤起 + 按钮 + 账号复制）；桌面：有 url_web 就 302 过去，否则给复制页
+ *   url 为空           → 有 url_web 就 302，否则 200 只有账号可复制的兜底页
+ *
+ * 为什么要有 url_web：自定义 scheme 在桌面端点了没反应。Q 群这种「手机能唤起群名片、
+ * 桌面有官方网页」的入口，两条链接各管一头，比全平台 302 到网页或全平台唤起都更稳。
  *
  * 只放行 is_public=1 的记录：自用渠道不会被 /go 探测到。
  * 每次访问异步写一条 clicks（waitUntil，不拖慢响应）。
@@ -20,6 +23,26 @@ const UA = {
   qq: /QQ\/|mqqbrowser|QQBrowser|MobileQQ/i,
   mobile: /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i,
 };
+
+// 进程内缓存：同一个 Worker 实例在 60 秒内重复处理同一 slug 时不再查 D1。
+// /go 的流量特征是「同一个 slug 被反复点」，这层缓存能省掉绝大部分 D1 往返。
+const ROW_TTL = 60000;
+const rowCache = new Map();
+
+function cacheGet(slug) {
+  const hit = rowCache.get(slug);
+  if (!hit) return null;
+  if (Date.now() - hit.at > ROW_TTL) {
+    rowCache.delete(slug);
+    return null;
+  }
+  return hit.row;
+}
+
+function cacheSet(slug, row) {
+  if (rowCache.size > 200) rowCache.clear();
+  rowCache.set(slug, { row, at: Date.now() });
+}
 
 function uaFamily(ua) {
   if (!ua) return 'other';
@@ -154,31 +177,39 @@ export async function onRequest(context) {
   if (!db) return html(page({ title: '暂不可用', name: '暂不可用', note: '数据未连接' }), 500);
   if (!slug) return html(page({ title: '没找到', name: '没找到', note: '缺少入口标识' }), 404);
 
-  const row = await db
-    .prepare('SELECT id, name, url, value, note, icon FROM services WHERE slug = ? AND is_public = 1')
-    .bind(slug)
-    .first();
+  let row = cacheGet(slug);
+  if (!row) {
+    row = await db
+      .prepare('SELECT id, name, url, url_web, value, note, icon FROM services WHERE slug = ? AND is_public = 1')
+      .bind(slug)
+      .first();
+    if (row) cacheSet(slug, row);
+  }
 
   if (!row) {
     return html(page({ title: '入口不存在', name: '这个入口不存在', note: '链接可能已经过期，或者还没开放' }), 404);
   }
 
   const url = String(row.url || '').trim();
+  const urlWeb = String(row.url_web || '').trim();
+  const fam = uaFamily(request.headers.get('user-agent') || '');
+  const onPhone = fam === 'mobile' || fam === 'qq' || fam === 'wx' || fam === 'tg';
   const base = { title: row.name, icon: row.icon, name: row.name, note: row.note, value: row.value };
 
-  // 1) 普通网页地址：直接 302，用户无感
-  if (/^https?:\/\//i.test(url)) {
+  const jump = (target) => {
     context.waitUntil(track(context, slug, 'jump', request));
     return new Response(null, {
       status: 302,
-      headers: { location: url, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' },
+      headers: { location: target, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' },
     });
-  }
+  };
 
-  // 2) 自定义 scheme：不能 302（浏览器行为不一致且无法兜底），走唤起页
+  // 1) 普通网页地址：全平台直接 302，用户无感
+  if (/^https?:\/\//i.test(url)) return jump(url);
+
+  // 2) 自定义 scheme：手机走唤起页；桌面有 url_web 就跳过去，否则只给账号
   if (url) {
-    const fam = uaFamily(request.headers.get('user-agent') || '');
-    const onPhone = fam === 'mobile' || fam === 'qq' || fam === 'wx' || fam === 'tg';
+    if (!onPhone && urlWeb) return jump(urlWeb);
     context.waitUntil(track(context, slug, 'view', request));
     return html(page({
       ...base,
@@ -190,7 +221,8 @@ export async function onRequest(context) {
     }));
   }
 
-  // 3) 没配链接：只给可复制的账号
+  // 3) 没配主链接：有网页版就跳，否则只给可复制的账号
+  if (urlWeb) return jump(urlWeb);
   context.waitUntil(track(context, slug, 'view', request));
   return html(page({
     ...base,

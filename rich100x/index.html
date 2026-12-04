@@ -7,7 +7,149 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f59e0b">
 <link rel="icon" href="/img/favicon-32.png?v=0bd23623">
-<link rel="stylesheet" href="/css/nav.css?v=a013ac61">
+<style>
+:root{
+    --bg:#0f1117; --panel:#161922; --panel-2:#1b1f2a; --line:rgba(255,255,255,.09);
+    --text:#e8eaf0; --muted:#98a0b3; --brand:#5b7cff; --brand-2:#8b5cf6;
+    --ok:#35d07f; --warn:#f6c445; --bad:#f2545b;
+    --shadow:0 12px 32px rgba(0,0,0,.35);
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#f5f6fa; --panel:#ffffff; --panel-2:#f7f8fc; --line:rgba(15,20,40,.1);
+      --text:#161a24; --muted:#6b7280; --shadow:0 10px 26px rgba(20,30,60,.08);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(91,124,255,.22), transparent 60%),
+      radial-gradient(700px 420px at 5% 10%, rgba(139,92,246,.18), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    min-height:100vh;
+    padding:40px 20px 60px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+
+  /* 头部 */
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:26px}
+  .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--brand),var(--brand-2));display:grid;place-items:center;box-shadow:var(--shadow);flex:0 0 auto}
+  .logo span{font-weight:800;color:#fff;font-size:20px}
+  .titles h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.01em}
+  .titles p{margin:2px 0 0;color:var(--muted);font-size:13.5px}
+  .search{margin-left:auto;position:relative;flex:1 1 260px;max-width:340px}
+  .search input{
+    width:100%;padding:11px 14px 11px 38px;border-radius:11px;border:1px solid var(--line);
+    background:var(--panel);color:var(--text);font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s;
+  }
+  .search input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(91,124,255,.16)}
+  .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.5}
+
+  /* 分组 */
+  .group{margin:30px 0 0}
+  .group-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+  .group-head h2{margin:0;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .group-head .tag{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .group-head .tag.private{color:var(--warn);border-color:rgba(246,196,69,.35);background:rgba(246,196,69,.08)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+
+  /* 卡片 */
+  .card{
+    position:relative;display:flex;gap:13px;align-items:flex-start;
+    padding:15px 16px;border-radius:14px;background:var(--panel);
+    border:1px solid var(--line);text-decoration:none;color:inherit;
+    transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease,background .16s ease;
+  }
+  .card:hover{transform:translateY(-3px);border-color:rgba(91,124,255,.55);box-shadow:var(--shadow);background:var(--panel-2)}
+  .card:active{transform:translateY(-1px)}
+  .ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;color:#fff;font-size:16px;font-weight:700}
+  .i-shop{background:linear-gradient(135deg,#425aef,#7b5cff)}
+  .i-pay{background:linear-gradient(135deg,#0ea5e9,#22d3ee)}
+  .i-blog{background:linear-gradient(135deg,#22c55e,#14b8a6)}
+  .i-stats{background:linear-gradient(135deg,#8b5cf6,#d946ef)}
+  .i-panel{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+  .i-bot{background:linear-gradient(135deg,#64748b,#334155)}
+  .i-ai{background:linear-gradient(135deg,#06b6d4,#3b82f6)}
+  .i-web{background:linear-gradient(135deg,#ec4899,#f43f5e)}
+  .i-api{background:linear-gradient(135deg,#84cc16,#22c55e)}
+  .i-auth{background:linear-gradient(135deg,#a855f7,#6366f1)}
+
+  .meta{min-width:0;flex:1}
+  .meta .name{font-weight:650;font-size:15px;display:flex;align-items:center;gap:7px}
+  .meta .host{color:var(--muted);font-size:12.5px;margin-top:2px;word-break:break-all}
+  .meta .desc{color:var(--muted);font-size:12.5px;margin-top:5px}
+
+  /* 状态点 */
+  .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+  .dot.ok{background:var(--ok);box-shadow:0 0 8px rgba(53,208,127,.6)}
+  .dot.warn{background:var(--warn);box-shadow:0 0 8px rgba(246,196,69,.5)}
+  .dot.bad{background:var(--bad);box-shadow:0 0 8px rgba(242,84,91,.55)}
+
+  .empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
+
+  footer{margin-top:38px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+  footer code{background:var(--panel);padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
+
+  @media (max-width:640px){
+    body{padding:22px 14px 44px}
+    .search{margin-left:0;max-width:none;flex-basis:100%}
+    .grid{grid-template-columns:1fr;gap:10px}
+    .card{padding:14px}
+    .titles h1{font-size:19px}
+  }
+
+/* 前台页脚的「管理入口」链接：低调，不抢业务入口 */
+.admin-link{
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(128,128,128,.4);
+  padding-bottom: 1px;
+}
+.admin-link:hover{ color: var(--brand); border-bottom-color: var(--brand); }
+
+/* ===== 内容页（关于 / 商城说明）标题与正文 ===== */
+.page-head { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+.page-head h1 { margin:0; font-size:22px; font-weight:700; }
+.page-head .back { margin-left:auto; font-size:13px; color:var(--muted); text-decoration:none; border-bottom:1px dashed rgba(128,128,128,.4); padding-bottom:1px; }
+.page-head .back:hover { color:var(--brand); border-bottom-color:var(--brand); }
+.page-lede { margin:0 0 22px; color:var(--muted); font-size:13.5px; line-height:1.75; }
+
+.article { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px 24px; }
+.article h2 { margin:26px 0 10px; font-size:16px; font-weight:700; }
+.article h2:first-child { margin-top:0; }
+.article p { margin:0 0 12px; line-height:1.85; }
+.article ul, .article ol { margin:0 0 14px; padding-left:20px; line-height:1.9; }
+.article li { margin-bottom:4px; }
+.article a { color:var(--brand); text-decoration:none; border-bottom:1px solid rgba(66,90,239,.3); }
+.article a:hover { border-bottom-color:var(--brand); }
+.article code { background:var(--panel-2); border:1px solid var(--line); border-radius:5px; padding:1px 5px; font-size:.9em; }
+.article blockquote { margin:0 0 14px; padding:10px 14px; border-left:3px solid var(--brand); background:var(--panel-2); border-radius:0 8px 8px 0; color:var(--muted); }
+@media screen and (max-width:640px){
+  .article { padding:18px 16px; }
+  .page-head h1 { font-size:19px; }
+}
+
+/* ---- 通用小件：重试按钮 + 轻提示（首页/错误页共用，别再各写一份内联样式） ---- */
+.btn {
+  display:inline-block; padding:8px 15px; border-radius:9px; font-size:13.5px;
+  border:1px solid var(--line); background:var(--panel); color:var(--text);
+  text-decoration:none; cursor:pointer; transition:border-color .15s, color .15s;
+}
+.btn:hover { border-color:var(--brand); color:var(--brand); }
+
+.toast {
+  position:fixed; left:50%; transform:translateX(-50%) translateY(10px);
+  bottom:26px; max-width:80vw; padding:9px 16px; border-radius:10px;
+  background:var(--panel-2); border:1px solid var(--line); color:var(--text);
+  font-size:13px; box-shadow:var(--shadow, 0 10px 26px rgba(20,30,60,.18));
+  opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:50;
+}
+.toast.on { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
 <style>
   :root { --brand: #f59e0b; --brand-2: #ef4444; }
   body { background:
@@ -152,6 +294,11 @@
         <div class="hint" id="slug-hint">填了 slug，卡片就指向 /go/&lt;slug&gt;：号码不写进首页 HTML，跳转/唤起/扫码由服务端按链接形态决定</div>
       </div>
       <div class="field">
+        <label>网页版链接（可选，桌面端用）</label>
+        <input type="text" id="f-web" placeholder="https://qm.qq.com/q/…" autocomplete="off">
+        <div class="hint">主链接是 mqqapi:// 这类 scheme 时，手机走唤起、桌面自动跳到这个网页版；留空则桌面只显示可复制的账号</div>
+      </div>
+      <div class="field">
         <label>可复制内容（号码 / @username / 群号）</label>
         <input type="text" id="f-value" placeholder="2531166077" autocomplete="off">
         <div class="hint">只出现在 /go 落地页的「复制」按钮旁，不会进首页 HTML</div>
@@ -253,13 +400,15 @@
   // 后台实时告诉用户「这条记录点下去会发生什么」，避免填完不知道为什么不动
   function behaviorHint() {
     var u = $('f-url').value.trim();
+    var web = ($('f-web') && $('f-web').value.trim()) || '';
     var slug = $('f-slug').value.trim();
     var h = $('slug-hint');
     if (!h) return;
     var base = '填了 slug，卡片就指向 /go/&lt;slug&gt;：账号不写进首页 HTML，跳转/唤起由服务端按链接形态决定';
     if (!slug) { h.innerHTML = base; return; }
-    var what = /^https?:\/\//i.test(u) ? '点开直接 302 跳转'
-      : u ? '点开是唤起页（JS 唤起 App，失败时给按钮和可复制的账号）'
+    var what = /^https?:\/\//i.test(u) ? '全平台直接 302 跳转'
+      : u ? ('手机：唤起页（自动唤起 + 按钮 + 账号复制）；桌面：' + (web ? '302 跳到网页版' : '只给账号复制'))
+      : web ? '全平台 302 跳到网页版链接'
       : '点开只有可复制的账号（没配链接）';
     h.innerHTML = base + '<br><b>当前行为：' + what + '</b>';
   }
@@ -399,6 +548,7 @@
     $('f-icon').value = s ? (s.icon || '') : '';
     $('f-slug').value = s ? (s.slug || '') : '';
     $('f-value').value = s ? (s.value || '') : '';
+    $('f-web').value = s ? (s.web || '') : '';
     $('f-note').value = s ? (s.note || '') : '';
     renderGroupSelect();
     $('f-group').value = s ? (s.group || 'other') : (groups[0] ? groups[0].id : 'other');
@@ -445,7 +595,7 @@
       .catch(function (err) { toast(err.message); });
   });
   // 表单里三个字段任意变动都刷新「当前行为」提示
-  ['f-url', 'f-slug'].forEach(function (id) {
+  ['f-url', 'f-web', 'f-slug'].forEach(function (id) {
     var el = $(id);
     if (el) el.addEventListener('input', behaviorHint);
   });
@@ -468,6 +618,7 @@
       public: $('f-public').checked,
       slug: $('f-slug').value.trim(),
       value: $('f-value').value.trim(),
+      web: $('f-web').value.trim(),
       note: $('f-note').value.trim(),
     };
     if (!body.name || !body.url) { toast('名称和地址必填'); return; }
