@@ -35,7 +35,13 @@
     border:1px solid var(--line); border-radius:13px; margin-bottom:9px; }
   .row .ico { width:36px; height:36px; border-radius:10px; display:grid; place-items:center;
     color:#fff; font-size:13px; font-weight:700; flex:0 0 auto; }
+  .row .open { display:flex; align-items:center; gap:13px; flex:1 1 auto; min-width:0;
+    text-decoration:none; color:inherit; border-radius:10px; margin:-6px; padding:6px; transition:background .15s; }
+  .row .open:hover { background:var(--panel-2); }
+  .row .open:hover .go { opacity:1; }
   .row .body { min-width:0; flex:1; }
+  .row .go { margin-left:7px; font-size:12px; color:var(--brand); opacity:0; transition:opacity .15s; }
+  .row .open-btn { text-decoration:none; }
   .row .n { display:flex; align-items:center; gap:7px; font-weight:640; font-size:14.5px; }
   .row .u { font-size:12.5px; color:var(--muted); word-break:break-all; margin-top:2px; }
   .row .d { font-size:12.5px; color:var(--muted); margin-top:3px; }
@@ -78,7 +84,8 @@
     .modal { max-height:92vh; padding:18px 16px; }
     .modal .foot { margin:16px -16px -18px; padding:12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
     .row { flex-wrap:wrap; }
-    .row .acts { width:100%; justify-content:flex-end; margin-top:8px; }
+    .row .acts { width:100%; justify-content:flex-end; margin-top:6px; flex-wrap:wrap; }
+    .row .open { width:100%; }
     .cols { grid-template-columns:1fr; }
     .field .sw { margin-top:2px; }
     .sw .track { flex:0 0 auto; }
@@ -103,7 +110,7 @@
   <div id="list"><div class="empty">正在读取…</div></div>
 
   <footer class="muted" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between">
-    <span>改动即时生效（存 Cloudflare KV），无需重新部署</span>
+    <span>改动即时生效（存 Cloudflare D1 表 services），无需重新部署</span>
     <span>存储：Cloudflare D1 表 <code>services</code></span>
   </footer>
 </div>
@@ -225,18 +232,23 @@
     $('list').innerHTML = order.filter(function (g) { return groups[g]; }).map(function (g) {
       return '<section class="svc-group"><h2>' + (GROUP[g] || g) + '</h2>' +
         groups[g].map(function (s) {
+          var ext = /^https?:\/\//i.test(s.url || '');
           return '<div class="row" data-id="' + esc(s.id) + '">' +
-            '<div class="ico ' + esc(s.color || 'i-web') + '">' + esc(s.icon || '·') + '</div>' +
-            '<div class="body">' +
-              '<div class="n">' + esc(s.name) + dotHTML(s) + '</div>' +
-              '<div class="u">' + esc(s.url) + '</div>' +
-              (s.desc ? '<div class="d">' + esc(s.desc) + '</div>' : '') +
-            '</div>' +
+            '<a class="open" href="' + esc(s.url) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') +
+              ' title="打开 ' + esc(s.name) + '">' +
+              '<div class="ico ' + esc(s.color || 'i-web') + '">' + esc(s.icon || '·') + '</div>' +
+              '<div class="body">' +
+                '<div class="n">' + esc(s.name) + dotHTML(s) + '<span class="go">↗</span></div>' +
+                '<div class="u">' + esc(s.url) + '</div>' +
+                (s.desc ? '<div class="d">' + esc(s.desc) + '</div>' : '') +
+              '</div>' +
+            '</a>' +
             '<div class="acts">' +
               '<label class="sw" title="是否在服务台首页显示">' +
                 '<input type="checkbox" data-toggle="' + esc(s.id) + '"' + (s.public ? ' checked' : '') + '>' +
                 '<span class="track"></span><span class="lbl">' + (s.public ? '对外' : '自用') + '</span>' +
               '</label>' +
+              '<a class="btn sm open-btn" href="' + esc(s.url) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>打开</a>' +
               '<button class="btn sm" data-edit="' + esc(s.id) + '">编辑</button>' +
               '<button class="btn sm danger" data-del="' + esc(s.id) + '">删除</button>' +
             '</div></div>';
