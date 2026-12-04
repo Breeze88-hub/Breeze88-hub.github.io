@@ -28,7 +28,7 @@ export async function onRequest(context) {
   const kv = context.env.SERVICES;
   let services = [];
   if (kv) {
-    try { services = (JSON.parse((await kv.get('services')) || '{"services":[]}').services) || []; } catch (e) {}
+    try { services = (JSON.parse((await kv.get('services', { cacheTtl: 0 })) || '{"services":[]}').services) || []; } catch (e) {}
   }
   // 同一地址只探一次（多个入口可能指向同一个 host）
   const targets = [...new Set(services.map((s) => s.probe).filter(Boolean))];

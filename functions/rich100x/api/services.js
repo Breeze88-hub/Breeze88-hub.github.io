@@ -15,7 +15,7 @@ const json = (obj, status = 200) =>
   });
 
 async function load(kv) {
-  try { return JSON.parse((await kv.get(KEY)) || '{"services":[]}'); }
+  try { return JSON.parse((await kv.get(KEY, { cacheTtl: 0 })) || '{"services":[]}'); }
   catch (e) { return { services: [] }; }
 }
 
