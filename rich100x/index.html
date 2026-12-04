@@ -91,7 +91,7 @@
     <h1>xcoco 管理台 <span class="sec-badge">Cloudflare Access</span></h1>
     <a class="back" href="/">← 返回服务台</a>
   </div>
-  <p class="page-lede">所有服务都在这里（对外 + 自用）。「对外」开关决定它是否出现在服务台首页。<br><span class="muted">改动即时写入 Cloudflare KV；前台读取受 KV 全球同步影响，实测约 1–5 分钟生效。</span></p>
+  <p class="page-lede">所有服务都在这里（对外 + 自用）。「对外」开关决定它是否出现在服务台首页。<br><span class="muted">改动直接写入 Cloudflare D1，<b>保存后几秒内前台即可见</b>。</span></p>
 
   <div class="toolbar">
     <span class="stat" id="stat">读取中…</span>
@@ -104,7 +104,7 @@
 
   <footer class="muted" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between">
     <span>改动即时生效（存 Cloudflare KV），无需重新部署</span>
-    <span>数据键：<code>services</code></span>
+    <span>存储：Cloudflare D1 表 <code>services</code></span>
   </footer>
 </div>
 
@@ -327,7 +327,7 @@
         list.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
       }
       closeForm(); render();
-      toast('已保存 · 前台生效约 1–5 分钟');
+      toast('已保存 · 几秒后前台可见');
     })
       .catch(function (err) { toast(err.message); })
       .finally(function () { $('saveBtn').disabled = false; });
@@ -348,7 +348,7 @@
       api('DELETE', '/rich100x/api/services?id=' + encodeURIComponent(did))
         .then(function () {
           list = list.filter(function (x) { return x.id !== did; });
-          render(); toast('已删除 · 前台生效约 1–5 分钟');
+          render(); toast('已删除 · 几秒后前台可见');
         })
         .catch(function (err) { toast(err.message); });
     }
@@ -369,7 +369,7 @@
         var i = list.findIndex(function (x) { return x.id === id; });
         if (i >= 0 && svc) list[i] = svc; else if (i >= 0) list[i].public = next;
         render();
-        toast((next ? '已设为对外' : '已改为仅自用') + ' · 前台生效约 1–5 分钟');
+        toast((next ? '已设为对外' : '已改为仅自用') + ' · 几秒后前台可见');
       })
       .catch(function (err) { cb.checked = !next; toast(err.message); });
   });
