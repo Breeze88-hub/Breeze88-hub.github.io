@@ -167,9 +167,9 @@ note   -- 卡片上那一行小字：「通常 10 分钟内回复」「先扫码
 
 | slug | 名称 | 分组 | 行为 | 目标 |
 |---|---|---|---|---|
-| `kf` | QQ | 联系我 | 302 跳转 | `wpa.qq.com/msgrd`（手机 QQ 内直接进聊天） |
+| `kf` | QQ | 联系我 | 唤起页 | `mqqapi://card/show_pslcard`（打开名片，点「加好友」） |
 | `qq-group` | Q 群 | 联系我 | **未开放**（`is_public=0`，群还没建） | — |
-| `bot-qq` | QQ 机器人 | 机器人 | 302 跳转 | `wpa.qq.com/msgrd`（机器人就是普通 QQ 号）+ 二维码兜底 |
+| `bot-qq` | QQ 机器人 | 机器人 | 唤起页 | `mqqapi://card/show_pslcard`（机器人就是普通 QQ 号）+ 二维码 |
 | `bot-tg` | TG 机器人 | 机器人 | 302 跳转 | `https://t.me/King8866_bot?start=kf` |
 
 **以后加渠道（TG 客服 / 微信 / 邮箱 / 微信机器人）**：后台「+ 添加服务」填 4 个字段即可，不用改代码、不用碰 Functions：
@@ -285,6 +285,8 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | 14 | 首页首屏空一下 | 卡片全靠 `/api/services`，要等 Worker + D1 | 构建期快照 `data/services.json` 先画，接口后校（§4.1） |
 | 15 | `mqqwpa://` 客服卡桌面点不动，号码还明文在 HTML 里 | 老协议 PC 端不响应；卡片直接写了 scheme | 改为 `/go/<slug>` 中转，号码移出 HTML（§4.3） |
 | 16 | 302 到自定义 scheme 用户卡白屏 | 各家浏览器对未知 scheme 处理不一致，且 302 之后无法兜底 | 自定义 scheme 一律走「唤起页 + 2 秒兜底」，不 302 |
+| 17 | QQ 卡片手机端点不动 | `wpa.qq.com/msgrd` 早已降级成**中间页**：先 302 到 `wpa_jump_page`，让用户选「唤起QQ客户端 / 唤起微信客户端 / 查看二维码」，不是直接进聊天 | 改 `mqqapi://card/show_pslcard`；二维码只对「电脑上拿手机扫」有意义，手机端和 App 内一律不显示二维码（见坑 18） |
+| 18 | 扫码后页面又给你看同一张二维码 | 落地页把 `qr` 无条件渲染，App 内浏览器里刚扫完又看到同一张码 | `showQr` 只在非手机、非 App 内置浏览器时渲染 |
 
 ---
 
@@ -299,7 +301,7 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | 5 | KV namespace `xcoco-services` 仍绑定但代码不用 | 可删，留着当回退 |
 | 6 | `themes/anzhiyu`（3.4MB）留在仓库作备份 | 可删 |
 | 9 | Q 群还没建，`qq-group` 记录是 `is_public=0` 占位 | 建好后补 `url`（`qm.qq.com/q/…` 短码，可选）和 `qr`，把 `is_public` 改 1 |
-| 10 | 二维码图（`kf.png` / `qq-group.png` / `bot-qq.png`）还没放 | 放进 `source/img/qr/` 即生效；没有图时落地页自动降级成「号码 + 复制」 |
+| 10 | ~~二维码图还没放~~ **已补（2026-12-04）**：`tools/gen-qr.py` 生成了指向落地页的占位码（kf / bot-qq / bot-tg），已用 zxing 解码校验。想换成手机 QQ 导出的官方名片码，直接覆盖同名 PNG 即可（生成器默认不覆盖） |
 | 11 | 预留渠道未建记录：TG 客服、微信、邮箱、微信机器人 | 后台加记录即可，schema 已支持（见 §4.3） |
 | 7 | `svc-y6efdk`（`proxmox.rich100x.dpdns.org`）探测偶尔 5 秒超时 | dpdns.org 解析/家宽回源慢，可把该条 `probe` 留空或放宽超时 |
 | 8 | 后台仍是 `prompt()/confirm()` 原生弹窗 | 移动端体验一般，可换页内表单；功能不受影响 |
@@ -362,6 +364,7 @@ curl -s https://xcoco.cc/api/services | python3 -m json.tool | head -20
 | `build.sh` | 构建总入口：快照 → hexo generate → 版本串 → 死链 |
 | `deploy.sh` | 构建 + 推产物仓 + 线上验收（`--dry-run` / `--no-build` / `--msg`） |
 | `snapshot-services.py` | D1 → `source/data/services.json`（`--check` 只比对） |
+| `gen-qr.py` | 按 slug 生成指向 `/go/<slug>` 的二维码 PNG（默认不覆盖已有文件） |
 | `stamp-assets.py` | 给 HTML 里的静态资源引用打内容指纹 `?v=` |
 | `deadlink.py` | 站内死链扫描（会先剥掉 `<script>/<style>`） |
 | `d1-sql.py` | 把 `.sql` 逐条丢给 D1 HTTP API 执行（`--dry-run` 只看不跑） |

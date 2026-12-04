@@ -42,7 +42,8 @@ const esc = (s) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // 落地页自带样式：不依赖 /css/nav.css，避免被边缘缓存挡住或主题改版影响
-function page({ title, icon, color, name, note, value, qr, autoUrl, back = '/' }) {
+function page({ title, icon, color, name, note, value, qr, autoUrl, hint, back = '/' }) {
+  hint = hint || '';
   const hasQr = !!qr;
   const hasValue = !!value;
   const schemeScript = autoUrl
@@ -93,7 +94,7 @@ function page({ title, icon, color, name, note, value, qr, autoUrl, back = '/' }
   ${hasValue ? `<div class="val"><code id="v">${esc(value)}</code><button id="cp">复制</button></div>` : ''}
   ${autoUrl ? `<p><a class="btn primary" href="${esc(autoUrl)}">没自动跳转？点这里</a></p>` : ''}
   ${hasQr || hasValue ? '' : '<p class="note">这个入口还没配置好</p>'}
-  <p class="hint">在手机上打开可以直接跳转</p>
+  ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}
   <a class="back" href="${esc(back)}">← 返回 xcoco</a>
 </div>
 <script>
@@ -167,7 +168,16 @@ export async function onRequest(context) {
 
   const url = String(row.url || '').trim();
   const isHttp = /^https?:\/\//i.test(url);
-  const base = { title: row.name, icon: row.icon, name: row.name, note: row.note, value: row.value, qr: row.qr };
+  const fam = uaFamily(request.headers.get('user-agent') || '');
+  const inApp = fam === 'qq' || fam === 'wx' || fam === 'tg';
+  const onPhone = inApp || fam === 'mobile';
+  // 二维码只对「在电脑上、拿手机扫」这个场景有意义；
+  // 手机自己看自己的码没用，App 内浏览器里更是刚扫完又看到同一张码。
+  const showQr = !!row.qr && !onPhone;
+  const base = {
+    title: row.name, icon: row.icon, name: row.name, note: row.note, value: row.value,
+    qr: showQr ? row.qr : '',
+  };
 
   // 1) 普通网页地址：直接 302，用户无感
   if (isHttp) {
@@ -181,10 +191,22 @@ export async function onRequest(context) {
   // 2) 自定义 scheme：不能 302（浏览器行为不一致且无法兜底），走中转页
   if (url) {
     context.waitUntil(track(context, slug, 'view', request));
-    return html(page({ ...base, autoUrl: url }));
+    return html(page({
+      ...base,
+      // 桌面端不自动触发：只会弹「打开外部程序」的无效提示，交给按钮由用户决定
+      autoUrl: onPhone ? url : '',
+      hint: onPhone
+        ? (row.value ? '没反应就点上面的按钮，或复制号码到 App 里搜索添加' : '没反应就点上面的按钮')
+        : (showQr
+            ? '用手机扫码打开；在手机上会直接唤起 App'
+            : (row.value ? '复制号码到手机 App 里搜索添加' : '')),
+    }));
   }
 
   // 3) 只有二维码 / 号码：扫码页
   context.waitUntil(track(context, slug, 'view', request));
-  return html(page(base));
+  return html(page({
+    ...base,
+    hint: row.value && onPhone ? '复制号码，到 App 里搜索添加' : '',
+  }));
 }
