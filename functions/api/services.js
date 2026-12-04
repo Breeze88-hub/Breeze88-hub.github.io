@@ -29,7 +29,7 @@ export async function onRequest(context) {
   return new Response(JSON.stringify({ services: out, updated: data.updated || null }), {
     headers: {
       'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'public, max-age=60',
+      'cache-control': 'no-store, max-age=0',
       'access-control-allow-origin': '*',
     },
   });

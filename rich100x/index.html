@@ -195,6 +195,8 @@
     clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('on'); }, 2200);
   }
   function api(method, url, body) {
+    // GET 加时间戳，避免被边缘缓存挡住（KV 写入后能立刻读回新值）
+    if (method === 'GET') url += (url.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now();
     return fetch(url, {
       method: method,
       headers: body ? { 'content-type': 'application/json' } : undefined,
@@ -257,7 +259,7 @@
   }
 
   function loadHealth() {
-    fetch('/api/health', { cache: 'no-store' })
+    fetch('/api/health?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         hosts = (d && d.hosts) || {};

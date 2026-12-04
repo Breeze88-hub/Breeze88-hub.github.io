@@ -99,7 +99,7 @@
   }
 
   function loadHealth() {
-    fetch('/api/health', { cache: 'no-store' })
+    fetch('/api/health?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var map = (d && d.hosts) || {};
@@ -120,7 +120,7 @@
       .catch(function () {});
   }
 
-  fetch('/api/services', { cache: 'no-store' })
+  fetch('/api/services?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (d) { render((d && d.services) || []); })
     .catch(function (e) {

@@ -45,7 +45,7 @@ export async function onRequest(context) {
   return new Response(JSON.stringify({ checked: new Date().toISOString(), hosts }), {
     headers: {
       'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'public, max-age=120',
+      'cache-control': 'no-store, max-age=0',
       'access-control-allow-origin': '*',
     },
   });
