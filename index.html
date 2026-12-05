@@ -184,8 +184,8 @@
 
 <div class="toast" id="toast"></div>
 
-<script type="application/json" id="boot-services">{"count":9,"groups":[{"icon":"","id":"business","name":"业务","order":10},{"icon":"","id":"contact","name":"联系我","order":40},{"icon":"","id":"robot","name":"机器人","order":50}],"services":[{"color":"i-auth","desc":"一起聊，群里问得快","group":"contact","icon":"群","id":"qq-group","name":"Q 群","note":"点开进群 · 群号 1138793319","order":10,"probe":"","slug":"qq-group","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=1138793319&card_type=group"},{"color":"i-bot","desc":"自动应答，先加好友再发「帮助」","group":"robot","icon":"机","id":"bot-qq","name":"QQ 机器人","note":"先扫码加好友，再发「帮助」","order":10,"probe":"","slug":"bot-qq","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=983509846&card_type=person"},{"color":"i-shop","desc":"卡密 / 授权 / 充值，付款即交付","group":"business","icon":"商","id":"km","name":"卡密商城","note":"","order":10,"probe":"https://km.xcoco.cc/","slug":"","url":"https://km.xcoco.cc/"},{"color":"i-shop","desc":"通常 10 分钟内回复","group":"contact","icon":"Q","id":"kf","name":"QQ","note":"通常 10 分钟内回复","order":20,"probe":"","slug":"kf","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=2531166077&card_type=person"},{"color":"i-ai","desc":"7×24 自动应答，复杂问题直接找我","group":"robot","icon":"T","id":"bot-tg","name":"TG 机器人","note":"7×24 自动应答，复杂问题直接找我","order":20,"probe":"","slug":"bot-tg","url":"https://t.me/King8866_bot?start=kf"},{"color":"i-stats","desc":"PV / 会话 / 来源，按日累积","group":"business","icon":"看","id":"stats","name":"流量看板","note":"","order":30,"probe":"","slug":"","url":"/stats/"},{"color":"i-web","desc":"卖什么、怎么发货、售后怎么走","group":"business","icon":"说","id":"shop","name":"商城说明","note":"","order":40,"probe":"","slug":"","url":"/shop/"},{"color":"i-auth","desc":"这个站写什么、怎么联系","group":"business","icon":"关","id":"about","name":"关于","note":"","order":50,"probe":"","slug":"","url":"/about/"},{"color":"i-panel","desc":"咸鱼托管","group":"business","icon":"闲","id":"svc-k2xlpd","name":"咸鱼管理系统","note":"","order":60,"probe":"https://xy.xcoco.cc/","slug":"","url":"https://xy.xcoco.cc/"}]}</script>
-<script type="application/json" id="boot-health">{"checked":"2026-12-05T04:54:17.204Z","hosts":{"km":{"code":200,"ms":105},"svc-k2xlpd":{"code":200,"ms":425}},"cached":true,"age":34297}</script>
+<script type="application/json" id="boot-services">{"count":9,"groups":[{"icon":"","id":"business","name":"业务","order":10},{"icon":"","id":"contact","name":"联系我","order":40},{"icon":"","id":"robot","name":"机器人","order":50}],"services":[{"color":"i-auth","desc":"一起聊，群里问得快","group":"contact","icon":"群","id":"qq-group","name":"Q 群","note":"点开进群 · 群号 1138793319","order":10,"probe":"","slug":"qq-group","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=1138793319&card_type=group"},{"color":"i-bot","desc":"自动应答，先加好友再发「帮助」","group":"robot","icon":"机","id":"bot-qq","name":"QQ 机器人","note":"先扫码加好友，再发「帮助」","order":10,"probe":"","slug":"bot-qq","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=983509846&card_type=person"},{"color":"i-panel","desc":"咸鱼托管","group":"business","icon":"闲","id":"svc-k2xlpd","name":"咸鱼管理系统","note":"","order":10,"probe":"https://xy.xcoco.cc/","slug":"","url":"https://xy.xcoco.cc/"},{"color":"i-shop","desc":"通常 10 分钟内回复","group":"contact","icon":"Q","id":"kf","name":"QQ","note":"通常 10 分钟内回复","order":20,"probe":"","slug":"kf","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=2531166077&card_type=person"},{"color":"i-ai","desc":"7×24 自动应答，复杂问题直接找我","group":"robot","icon":"T","id":"bot-tg","name":"TG 机器人","note":"7×24 自动应答，复杂问题直接找我","order":20,"probe":"","slug":"bot-tg","url":"https://t.me/King8866_bot?start=kf"},{"color":"i-shop","desc":"卡密 / 授权 / 充值，付款即交付","group":"business","icon":"商","id":"km","name":"卡密商城","note":"","order":20,"probe":"https://km.xcoco.cc/","slug":"","url":"https://km.xcoco.cc/"},{"color":"i-stats","desc":"PV / 会话 / 来源，按日累积","group":"business","icon":"看","id":"stats","name":"流量看板","note":"","order":40,"probe":"","slug":"","url":"/stats/"},{"color":"i-web","desc":"卖什么、怎么发货、售后怎么走","group":"business","icon":"说","id":"shop","name":"商城说明","note":"","order":50,"probe":"","slug":"","url":"/shop/"},{"color":"i-auth","desc":"这个站写什么、怎么联系","group":"business","icon":"关","id":"about","name":"关于","note":"","order":60,"probe":"","slug":"","url":"/about/"}]}</script>
+<script type="application/json" id="boot-health">{"checked":"2026-12-05T08:34:58.143Z","hosts":{"km":{"code":200,"ms":97},"svc-k2xlpd":{"code":200,"ms":523}},"cached":false,"age":0}</script>
 <script>
 (function () {
   var root = document.getElementById('app');
@@ -371,6 +371,28 @@
   // ---- 数据：内联快照先画，接口后校 ----
   // 构建期把 D1 的服务清单内联成 <script id="boot-services">，
   // 首屏不需要任何网络请求就能画出卡片；随后 /api/services 回来再覆盖，数据仍以 D1 为准。
+  // 上次接口返回的真实数据（localStorage）。后台改完顺序后，admin 会把它同步写进来，
+  // 所以本人刷新首页时顺序立刻是对的，不用等接口。
+  var CACHE_KEY = 'xcoco.services.v1';
+  var CACHE_TTL = 7 * 86400000;
+
+  function readLocalCache() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      if (!d || !d.at || Date.now() - d.at > CACHE_TTL) return null;
+      if (!d.data || !d.data.services || !d.data.services.length) return null;
+      return d.data;
+    } catch (e) { return null; }
+  }
+  function writeLocalCache(data) {
+    try {
+      if (!data || !data.services || !data.services.length) return;
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data: data }));
+    } catch (e) {}
+  }
+
   function bootJSON(id) {
     var el = document.getElementById(id);
     if (!el) return null;
@@ -382,28 +404,30 @@
       .then(function (d) {
         if (!d || !d.services) throw new Error('bad payload');
         live = true;
+        writeLocalCache(d);
         render(d.services, d.groups || []);
       });
   }
 
-  var bootSvc = bootJSON('boot-services');
+  var bootSvc = readLocalCache() || bootJSON('boot-services');
   var bootHealth = bootJSON('boot-health');
 
   // 先置 healthAsked，避免 render() 里立刻触发一次 /api/health（首屏不想抢带宽）
   if (bootHealth) healthAsked = true;
+
   if (bootSvc && bootSvc.services) {
     render(bootSvc.services, bootSvc.groups || []);
     // 状态点必须在卡片进 DOM 之后再画，否则 cards 还是空数组，一个点都染不上
     if (bootHealth) paintHealth(bootHealth);
-    // 首屏已经出来了，接口刷新推迟到空闲时，不跟首屏抢带宽
-    var refresh = function () {
-      fromApi().catch(function () {});
-      loadHealth(true);
-    };
-    if (window.requestIdleCallback) window.requestIdleCallback(refresh, { timeout: 1500 });
-    else setTimeout(refresh, 400);
+    // 接口立刻发：以前推到 requestIdleCallback(timeout 1500)，慢设备上要等一两秒才校正，
+    // 表现就是「刷新后顺序没生效，过一会儿才变」。这里只是一次 3KB 的 JSON，不值得延迟。
+    fromApi().catch(function () {});
+    // 状态探测会打外部地址，这个才适合放到空闲时
+    var h = function () { loadHealth(true); };
+    if (window.requestIdleCallback) window.requestIdleCallback(h, { timeout: 1200 });
+    else setTimeout(h, 300);
   } else {
-    // 没有内联数据（比如直接打开源文件）：退回接口这条路
+    // 没有缓存也没有内联快照（比如直接打开源文件）：退回接口这条路
     fromApi().catch(function (e) {
       root.innerHTML = '<div class="group"><div class="empty">服务列表读取失败（' + esc(e.message) + '）' +
         '<br><br><a class="btn" href="/">重试</a></div></div>';

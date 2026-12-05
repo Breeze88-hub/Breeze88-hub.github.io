@@ -423,12 +423,46 @@
     h.innerHTML = base + '<br><b>当前行为：' + what + '</b>';
   }
 
+  // ---- 把「当前真实数据」写进 localStorage，供首页首屏使用 ----
+  // 首页首屏优先读它（比构建期内联快照新），所以这里改完顺序/开关，
+  // 本人刷新首页立刻就是新顺序，不用等 /api/services 回来。
+  var BOOT_KEY = 'xcoco.services.v1';
+  function toPublicShape(s) {
+    return {
+      id: s.id, name: s.name, url: s.url, probe: s.probe || '', desc: s.desc || '',
+      icon: s.icon || '', color: s.color || '', group: s.group || 'other',
+      order: s.order || 0, slug: s.slug || '', note: s.note || '',
+    };
+  }
+  function syncBootCache() {
+    if (!groups.length) return;   // 分组还没到，写出去会不完整
+    try {
+      // 必须按「分组顺序 + 组内 order」排好再写：首页是按数组顺序渲染的，
+      // 直接写 list 的原始顺序（乐观更新只改了 order 值、没动数组）会把顺序写错。
+      var gOrd = {};
+      groups.forEach(function (g) { gOrd[g.id] = g.order || 0; });
+      var ordered = list.filter(function (s) { return s.public; }).slice().sort(function (a, b) {
+        var ga = gOrd[a.group || 'other'] || 0, gb = gOrd[b.group || 'other'] || 0;
+        if (ga !== gb) return ga - gb;
+        var oa = a.order || 0, ob = b.order || 0;
+        if (oa !== ob) return oa - ob;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'zh');
+      });
+      var data = {
+        services: ordered.map(toPublicShape),
+        groups: groups.map(function (g) { return { id: g.id, name: g.name, order: g.order || 0, icon: g.icon || '' }; }),
+      };
+      localStorage.setItem(BOOT_KEY, JSON.stringify({ at: Date.now(), data: data }));
+    } catch (e) {}
+  }
+
   function dotHTML(s) {
     if (!s.probe) return '';
     return ' <i class="dot" data-probe="' + esc(s.id) + '" title="检测中"></i>';
   }
 
   function render() {
+    syncBootCache();
     if (!list.length) { $('list').innerHTML = '<div class="empty">还没有服务，点右上角「添加服务」</div>'; return; }
     var byGroup = {};
     list.forEach(function (s) { (byGroup[s.group || 'other'] = byGroup[s.group || 'other'] || []).push(s); });
