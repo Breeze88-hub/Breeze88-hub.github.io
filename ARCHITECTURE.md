@@ -153,6 +153,39 @@ curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$(cat cloudflare-
 - 探测 URL 每次带**随机** `xcoco_health=<rand>`，避免落到 CF 缓存；`cf.cacheTtl` 不要再写 0（最小合法值 60，见坑 3）
 - 首页把探测结果在 `sessionStorage` 里复用 60 秒：刷新页面不会重新打 12 个请求
 
+### 4.25 排序（2026-12-05）
+
+前台顺序 = `ORDER BY ord, name`，所以排序只需要动 `ord` 一列，前台零改动。
+
+后台入口：
+
+- 服务行左侧 `↑ ↓`（同组内上移/下移）+ 右侧「置顶」
+- 分组区块的 `↑ ↓`
+- 组内显示序号 1/2/3，确认顺序真的生效
+
+接口是**「按数组顺序重排整组」**，不是「交换两个 ord」：
+
+```
+POST /rich100x/api/order
+{ "kind": "services", "group": "contact", "ids": ["qq-group", "kf"] }
+{ "kind": "groups",   "ids": ["business", "server", "bot", "contact", "robot", "other"] }
+```
+
+为什么不用交换：历史数据大量 `ord=100`，交换两个相同值等于没换，并发下还会互相覆盖。整组重排幂等、可重复提交。
+
+实现要点：
+
+- `db.batch()` 一次写完，要么全成功要么全不动
+- 校验 ids **数量与该组服务数一致**且**都属于该组**——漏传会让没出现在数组里的卡片保持旧值，顺序就乱了
+- `ord` 步长 10，留出手动插入的余地
+- 前端**乐观更新**：本地改 `order` 立即重绘，请求失败再 `load()` 回滚
+- `render()` 里组内按 `order` 排序（不排的话乐观更新只改了值、界面不会动）
+- 新建服务的 `ord` = 该组 `MAX(ord) + 10`（以前一律 100，导致新卡片实际按名字排）
+
+历史数据规范化见 `tools/sql/2026-12-05-normalize-ord.sql`：按「当前实际显示顺序」重写为 10/20/30…，用户看到的顺序不变，但从此可逐条调整。
+
+**一个已知的视觉副作用**：首页数据是构建期内联快照，后台改完顺序后访客首屏仍是快照顺序，接口回来才跳到新顺序。已在 `#app` 上加 0.18s 淡入（`repaintIn`）减轻突兀感。排序是低频操作，不额外触发重新构建。
+
 ### 4.3 联系入口（数据驱动，加渠道不用改代码）
 
 「联系我」和「机器人」两类卡片**只放一个 href：`/go/<slug>`**。账号、深链全在 D1 里，首页 HTML 和 `/api/services` 都不出现（爬虫拿不到，`value` 字段被有意排除在公开接口之外）。
@@ -357,6 +390,7 @@ ruleset id `8a5ae4cdc57a4fc29ce7ca7777d3f7cb`，zone `160afaa06c58cdc9bffc7904e2
 | 改页面文案/样式 | 编辑 `source/**` 或 `source/css/nav.css` → `bash tools/build.sh` → `bash tools/deploy.sh`（`?v=` 自动生成，不用手改） |
 | 加/改服务卡片 | 打开 `/rich100x/`，用「+ 添加服务」；或直接改 D1 `services` 表 |
 | 加/改分组 | `/rich100x/` 顶部「分组」区块（↑↓ 调序 / 改名 / 删除 / 新建）；新分组立刻可用，不用改代码 |
+| 调卡片顺序 | 每个服务行左侧 `↑ ↓`，右侧「置顶」；只在**同组内**生效，跨组请改卡片的「分组」下拉 |
 | 改状态探测目标 | 编辑卡片里的「状态探测地址」（`probe`） |
 | 改缓存行为 | Zone → Rules → Cache Rules（ruleset 见 §7） |
 | 改流量采集 | `.github/workflows/traffic.yml` + `tools/fetch-cf-analytics.py` |

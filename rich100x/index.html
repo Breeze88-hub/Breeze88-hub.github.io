@@ -92,6 +92,9 @@
   .dot.bad{background:var(--bad);opacity:1;box-shadow:0 0 8px rgba(242,84,91,.55)}
 
   .empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
+  /* 接口数据与内联快照不一致时重绘一次，淡入一下比硬跳舒服 */
+  #app.repaint{animation:repaintIn .18s ease}
+  @keyframes repaintIn{from{opacity:.55}to{opacity:1}}
 
   footer{margin-top:38px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
   footer code{background:var(--panel);padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
@@ -173,6 +176,11 @@
   .btn.danger:hover { border-color:var(--bad); color:var(--bad); }
   .btn.sm { padding:6px 11px; font-size:12.5px; }
 
+  /* 行首排序块：序号 + ↑↓ */
+  .ord{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding-right:2px;user-select:none}
+  .ord .idx{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1}
+  .ord .btn.sm{padding:1px 6px;font-size:11px;line-height:1.4;min-width:0}
   .svc-group { margin:0 0 22px; }
   .svc-group h2 { font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 10px; }
   .row { display:flex; align-items:center; gap:13px; padding:13px 15px; background:var(--panel);
@@ -424,6 +432,12 @@
     if (!list.length) { $('list').innerHTML = '<div class="empty">还没有服务，点右上角「添加服务」</div>'; return; }
     var byGroup = {};
     list.forEach(function (s) { (byGroup[s.group || 'other'] = byGroup[s.group || 'other'] || []).push(s); });
+    // 组内按 order 排序：乐观更新只改了 order 值，不排的话界面不会动
+    Object.keys(byGroup).forEach(function (gid) {
+      byGroup[gid].sort(function (a, b) {
+        return (a.order || 0) - (b.order || 0) || String(a.name || '').localeCompare(String(b.name || ''), 'zh');
+      });
+    });
     var defs = (groups || []).slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
     var known = {};
     defs.forEach(function (g) { known[g.id] = true; });
@@ -432,9 +446,15 @@
     });
     $('list').innerHTML = defs.filter(function (g) { return byGroup[g.id] && byGroup[g.id].length; }).map(function (g) {
       return '<section class="svc-group"><h2>' + esc(g.name) + ' <span class="muted" style="font-weight:400;text-transform:none">' + byGroup[g.id].length + '</span></h2>' +
-        byGroup[g.id].map(function (s) {
+        byGroup[g.id].map(function (s, si, arr) {
           var ext = /^https?:\/\//i.test(s.url || '');
+          var last = si === arr.length - 1;
           return '<div class="row" data-id="' + esc(s.id) + '">' +
+            '<div class="ord">' +
+              '<span class="idx">' + (si + 1) + '</span>' +
+              '<button class="btn sm" data-sup="' + esc(s.id) + '" title="上移"' + (si === 0 ? ' disabled' : '') + '>↑</button>' +
+              '<button class="btn sm" data-sdown="' + esc(s.id) + '" title="下移"' + (last ? ' disabled' : '') + '>↓</button>' +
+            '</div>' +
             '<a class="open" href="' + esc(s.url) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') +
               ' title="打开 ' + esc(s.name) + '">' +
               '<div class="ico ' + esc(s.color || 'i-web') + '">' + esc(s.icon || '·') + '</div>' +
@@ -450,6 +470,7 @@
                 '<span class="track"></span><span class="lbl">' + (s.public ? '对外' : '自用') + '</span>' +
               '</label>' +
               '<a class="btn sm open-btn" href="' + esc(s.url) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>打开</a>' +
+              '<button class="btn sm" data-stop="' + esc(s.id) + '"' + (si === 0 ? ' disabled' : '') + '>置顶</button>' +
               '<button class="btn sm" data-edit="' + esc(s.id) + '">编辑</button>' +
               '<button class="btn sm danger" data-del="' + esc(s.id) + '">删除</button>' +
             '</div></div>';
@@ -512,22 +533,55 @@
 
   function loadGroups() {
     return api('GET', '/rich100x/api/groups')
-      .then(function (d) { groups = d.groups || []; renderGroups(); renderGroupSelect(); render(); })
+      .then(function (d) {
+        groups = (d.groups || []).slice().sort(function (a, b) {
+          return (a.order || 0) - (b.order || 0) || String(a.name || '').localeCompare(String(b.name || ''), 'zh');
+        });
+        renderGroups(); renderGroupSelect(); render();
+      })
       .catch(function (e) { $('groupList').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
+  // 分组排序：整组重排（不再交换两个 ord —— ord 相同时交换等于没换）
   function moveGroup(i, dir) {
-    var j = i + dir;
-    if (j < 0 || j >= groups.length) return;
-    var a = groups[i], b = groups[j];
-    var ao = a.order || 0, bo = b.order || 0;
-    // 交换 ord（相同 ord 时用索引补齐）
-    if (ao === bo) { ao = (i + 1) * 10; bo = (j + 1) * 10; }
-    Promise.all([
-      api('PUT', '/rich100x/api/groups?id=' + encodeURIComponent(a.id), { order: bo }),
-      api('PUT', '/rich100x/api/groups?id=' + encodeURIComponent(b.id), { order: ao }),
-    ]).then(function () { toast('顺序已更新'); loadGroups(); })
-      .catch(function (err) { toast(err.message); });
+    var j = dir === 'top' ? 0 : i + dir;
+    if (j < 0 || j >= groups.length || j === i) return;
+    var arr = groups.slice();
+    var moved = arr.splice(i, 1)[0];
+    arr.splice(j, 0, moved);
+    arr.forEach(function (g, k) { g.order = (k + 1) * 10; });
+    groups = arr;
+    renderGroups(); renderGroupSelect(); render();
+    api('POST', '/rich100x/api/order', { kind: 'groups', ids: arr.map(function (g) { return g.id; }) })
+      .then(function () { toast('分组顺序已更新'); })
+      .catch(function (err) { toast(err.message); load(); });
+  }
+
+  // 服务排序：同组内上移 / 下移 / 置顶
+  function moveService(id, dir) {
+    var s = list.filter(function (x) { return x.id === id; })[0];
+    if (!s) return;
+    var gid = s.group || 'other';
+    var arr = list.filter(function (x) { return (x.group || 'other') === gid; }).sort(function (a, b) {
+      return (a.order || 0) - (b.order || 0) || String(a.name || '').localeCompare(String(b.name || ''), 'zh');
+    });
+    var i = arr.map(function (x) { return x.id; }).indexOf(id);
+    var j = dir === 'top' ? 0 : i + dir;
+    if (i < 0 || j < 0 || j >= arr.length || j === i) return;
+
+    var moved = arr.splice(i, 1)[0];
+    arr.splice(j, 0, moved);
+    // 乐观更新：先把本地 order 改成新顺序并立即重绘，请求失败再整体回滚
+    arr.forEach(function (x, k) { x.order = (k + 1) * 10; });
+    render();
+    api('POST', '/rich100x/api/order', {
+      kind: 'services', group: gid, ids: arr.map(function (x) { return x.id; }),
+    }).then(function () {
+      toast('顺序已更新');
+    }).catch(function (err) {
+      toast(err.message);
+      load();
+    });
   }
 
   function load() {
@@ -643,6 +697,14 @@
 
   // 事件委托：开关 / 编辑 / 删除
   $('list').addEventListener('click', function (e) {
+    var mv = e.target.closest('[data-sup],[data-sdown],[data-stop]');
+    if (mv) {
+      e.preventDefault();
+      var mid = mv.getAttribute('data-sup') || mv.getAttribute('data-sdown') || mv.getAttribute('data-stop');
+      if (mv.hasAttribute('data-sup')) return moveService(mid, -1);
+      if (mv.hasAttribute('data-sdown')) return moveService(mid, 1);
+      return moveService(mid, 'top');
+    }
     var t = e.target.closest('[data-edit],[data-del]');
     if (!t) return;
     if (t.hasAttribute('data-edit')) {

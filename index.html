@@ -92,6 +92,9 @@
   .dot.bad{background:var(--bad);opacity:1;box-shadow:0 0 8px rgba(242,84,91,.55)}
 
   .empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
+  /* 接口数据与内联快照不一致时重绘一次，淡入一下比硬跳舒服 */
+  #app.repaint{animation:repaintIn .18s ease}
+  @keyframes repaintIn{from{opacity:.55}to{opacity:1}}
 
   footer{margin-top:38px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
   footer code{background:var(--panel);padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
@@ -181,8 +184,8 @@
 
 <div class="toast" id="toast"></div>
 
-<script type="application/json" id="boot-services">{"count":8,"groups":[{"icon":"","id":"business","name":"业务","order":10},{"icon":"","id":"contact","name":"联系我","order":40},{"icon":"","id":"robot","name":"机器人","order":50}],"services":[{"color":"i-bot","desc":"自动应答，先加好友再发「帮助」","group":"robot","icon":"机","id":"bot-qq","name":"QQ 机器人","note":"先扫码加好友，再发「帮助」","order":10,"probe":"","slug":"bot-qq","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=983509846&card_type=person"},{"color":"i-shop","desc":"卡密 / 授权 / 充值，付款即交付","group":"business","icon":"商","id":"km","name":"卡密商城","note":"","order":10,"probe":"https://km.xcoco.cc/","slug":"","url":"https://km.xcoco.cc/"},{"color":"i-ai","desc":"7×24 自动应答，复杂问题直接找我","group":"robot","icon":"T","id":"bot-tg","name":"TG 机器人","note":"7×24 自动应答，复杂问题直接找我","order":20,"probe":"","slug":"bot-tg","url":"https://t.me/King8866_bot?start=kf"},{"color":"i-stats","desc":"PV / 会话 / 来源，按日累积","group":"business","icon":"看","id":"stats","name":"流量看板","note":"","order":30,"probe":"","slug":"","url":"/stats/"},{"color":"i-web","desc":"卖什么、怎么发货、售后怎么走","group":"business","icon":"说","id":"shop","name":"商城说明","note":"","order":40,"probe":"","slug":"","url":"/shop/"},{"color":"i-auth","desc":"这个站写什么、怎么联系","group":"business","icon":"关","id":"about","name":"关于","note":"","order":50,"probe":"","slug":"","url":"/about/"},{"color":"i-auth","desc":"一起聊，群里问得快","group":"contact","icon":"群","id":"qq-group","name":"Q 群","note":"点开进群 · 群号 1138793319","order":90,"probe":"","slug":"qq-group","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=1138793319&card_type=group"},{"color":"i-shop","desc":"通常 10 分钟内回复","group":"contact","icon":"Q","id":"kf","name":"QQ","note":"通常 10 分钟内回复","order":100,"probe":"","slug":"kf","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=2531166077&card_type=person"}]}</script>
-<script type="application/json" id="boot-health">{"checked":"2026-12-04T11:56:15.942Z","hosts":{"km":{"code":200,"ms":72}},"cached":true,"age":35653}</script>
+<script type="application/json" id="boot-services">{"count":9,"groups":[{"icon":"","id":"business","name":"业务","order":10},{"icon":"","id":"contact","name":"联系我","order":40},{"icon":"","id":"robot","name":"机器人","order":50}],"services":[{"color":"i-auth","desc":"一起聊，群里问得快","group":"contact","icon":"群","id":"qq-group","name":"Q 群","note":"点开进群 · 群号 1138793319","order":10,"probe":"","slug":"qq-group","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=1138793319&card_type=group"},{"color":"i-bot","desc":"自动应答，先加好友再发「帮助」","group":"robot","icon":"机","id":"bot-qq","name":"QQ 机器人","note":"先扫码加好友，再发「帮助」","order":10,"probe":"","slug":"bot-qq","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=983509846&card_type=person"},{"color":"i-shop","desc":"卡密 / 授权 / 充值，付款即交付","group":"business","icon":"商","id":"km","name":"卡密商城","note":"","order":10,"probe":"https://km.xcoco.cc/","slug":"","url":"https://km.xcoco.cc/"},{"color":"i-shop","desc":"通常 10 分钟内回复","group":"contact","icon":"Q","id":"kf","name":"QQ","note":"通常 10 分钟内回复","order":20,"probe":"","slug":"kf","url":"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=2531166077&card_type=person"},{"color":"i-ai","desc":"7×24 自动应答，复杂问题直接找我","group":"robot","icon":"T","id":"bot-tg","name":"TG 机器人","note":"7×24 自动应答，复杂问题直接找我","order":20,"probe":"","slug":"bot-tg","url":"https://t.me/King8866_bot?start=kf"},{"color":"i-stats","desc":"PV / 会话 / 来源，按日累积","group":"business","icon":"看","id":"stats","name":"流量看板","note":"","order":30,"probe":"","slug":"","url":"/stats/"},{"color":"i-web","desc":"卖什么、怎么发货、售后怎么走","group":"business","icon":"说","id":"shop","name":"商城说明","note":"","order":40,"probe":"","slug":"","url":"/shop/"},{"color":"i-auth","desc":"这个站写什么、怎么联系","group":"business","icon":"关","id":"about","name":"关于","note":"","order":50,"probe":"","slug":"","url":"/about/"},{"color":"i-panel","desc":"咸鱼托管","group":"business","icon":"闲","id":"svc-k2xlpd","name":"咸鱼管理系统","note":"","order":60,"probe":"https://xy.xcoco.cc/","slug":"","url":"https://xy.xcoco.cc/"}]}</script>
+<script type="application/json" id="boot-health">{"checked":"2026-12-05T04:54:17.204Z","hosts":{"km":{"code":200,"ms":105},"svc-k2xlpd":{"code":200,"ms":425}},"cached":true,"age":34297}</script>
 <script>
 (function () {
   var root = document.getElementById('app');
@@ -294,6 +297,7 @@
         '<div class="grid">' + byGroup[g.id].map(cardHTML).join('') + '</div></section>';
     }).join('');
     cards = [].slice.call(document.querySelectorAll('.card'));
+    if (rendered) { root.classList.remove('repaint'); void root.offsetWidth; root.classList.add('repaint'); }
     rendered = true;
     applyFilter();
     // 新 DOM 上的点还是默认灰的，立刻用上一次的探测结果回填，避免「闪一下变灰」

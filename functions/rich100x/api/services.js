@@ -73,6 +73,11 @@ export async function onRequestPost(context) {
   try { body = await context.request.json(); } catch (e) { return json({ error: 'bad json' }, 400); }
   const s = clean(body, {}, await validGroups(db));
   if (!s.name || !s.url) return json({ error: 'name 和 url 必填' }, 400);
+  // 没显式指定 order 时排到该组末尾：以前一律给 100，导致同组新卡片实际是按名字排的
+  if (!Number.isFinite(+body.order)) {
+    const row = await db.prepare('SELECT MAX(ord) AS m FROM services WHERE grp = ?').bind(s.grp).first();
+    s.ord = ((row && row.m) || 0) + 10;
+  }
   const dup = await db.prepare('SELECT id FROM services WHERE id = ?').bind(s.id).first();
   if (dup) return json({ error: 'id 已存在' }, 409);
   if (s.slug) {
